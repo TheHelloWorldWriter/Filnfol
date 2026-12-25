@@ -1,6 +1,10 @@
 {
     "recommendations": [
         "mhutchie.git-graph",
-        "nhoizey.gremlins"
+        "nhoizey.gremlins",
+        "rust-lang.rust-analyzer",
+        "tamasfe.even-better-toml",
+        "fill-labs.dependi",
+        "editorconfig.editorconfig"
     ]
 }
