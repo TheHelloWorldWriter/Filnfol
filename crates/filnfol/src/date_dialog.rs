@@ -6,18 +6,18 @@ use std::time::SystemTime;
 use filnfol_core::format;
 use filnfol_core::times::{self, TimeKind};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::calendar::Date;
-use gpui_kit::component::date_picker::{DatePicker, DatePickerState};
-use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
+use gpui_kit::component::calendar::{Calendar, CalendarState, Date};
+use gpui_kit::component::label::Label;
 use gpui_kit::component::time_field::{HourCycle, TimeField, TimeFieldState, TimePrecision};
-use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::{
-    AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString,
-    Styled as _, WeakEntity, Window, div,
+    App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, IntoElement,
+    ParentElement as _, Render, SharedString, Styled as _, WeakEntity, Window, px, size,
 };
 use jiff::civil::DateTime;
 
 use crate::dates_tab::DatesTab;
+use crate::dialog_window;
 use crate::errors;
 use crate::properties_tab::notice;
 
@@ -26,14 +26,16 @@ const YEARS: (i32, i32) = (1980, 2108);
 
 /// The contents of the dialog.
 struct DateEditor {
+    /// Keeps the keys working when no control has the focus.
+    focus: FocusHandle,
     /// The folder or file.
     path: PathBuf,
     /// Which of its dates is changed.
     kind: TimeKind,
     /// The date before the change, in whole seconds; `None` if there was none.
     original: Option<DateTime>,
-    /// State of the date picker.
-    date: Entity<DatePickerState>,
+    /// State of the calendar.
+    date: Entity<CalendarState>,
     /// State of the time field.
     time: Entity<TimeFieldState>,
     /// Why the date could not be changed.
@@ -54,24 +56,11 @@ pub fn open(
     window: &mut Window,
     cx: &mut Context<DatesTab>,
 ) {
-    let editor = cx.new(|cx| DateEditor::new(path, kind, current, tab, window, cx));
-    window.open_dialog(cx, move |dialog, _, cx| {
-        let is_writing = editor.read(cx).is_writing;
-        let on_ok = editor.clone();
-        dialog
-            .title(title.clone())
-            .child(editor.clone())
-            .on_ok(move |_, window, cx| on_ok.update(cx, |editor, cx| editor.apply(window, cx)))
-            .footer(
-                // The parts fill their parent, so each gets one that is as wide as its button.
-                DialogFooter::new()
-                    .child(div().child(
-                        DialogClose::new().trigger(|button| button.outline().label("Cancel")),
-                    ))
-                    .child(div().child(DialogAction::new().child(
-                        Button::new("change").primary().label("Change").disabled(is_writing),
-                    ))),
-            )
+    dialog_window::open(title, size(px(480.), px(372.)), window, cx, move |window, cx| {
+        let editor = cx.new(|cx| DateEditor::new(path, kind, current, tab, window, cx));
+        let focus = editor.read(cx).time.focus_handle(cx);
+        focus.focus(window, cx);
+        editor
     });
 }
 
@@ -87,16 +76,11 @@ impl DateEditor {
     ) -> Self {
         let hours = if format::uses_24_hour_clock() { HourCycle::H23 } else { HourCycle::H12 };
         let mut this = Self {
+            focus: cx.focus_handle(),
             path,
             kind,
             original: current.and_then(times::to_local).map(whole_seconds),
-            date: cx.new(|cx| {
-                let mut date = DatePickerState::new(window, cx)
-                    .date_format(format::short_date_format())
-                    .first_day_of_week(format::first_day_of_week());
-                date.set_year_range(YEARS, cx);
-                date
-            }),
+            date: cx.new(|cx| CalendarState::new(window, cx).year_range(YEARS)),
             time: cx.new(|cx| {
                 TimeFieldState::new(window, cx).precision(TimePrecision::Second).hour_cycle(hours)
             }),
@@ -133,26 +117,26 @@ impl DateEditor {
         }
     }
 
-    /// Writes the date and closes the dialog, or says what is wrong. Returns whether the dialog
-    /// can close at once, which is so when nothing was changed.
-    fn apply(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    /// Writes the date and closes the dialog, or says what is wrong.
+    fn apply(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_writing {
-            return false;
+            return;
         }
         let value = self.value(cx);
         // The fields hold whole seconds, so writing back the same value would lose the fraction.
         if value.is_some() && value == self.original {
-            return true;
+            window.remove_window();
+            return;
         }
         let time = match value.map(times::from_local) {
             Some(Ok(time)) => time,
             Some(Err(error)) => {
                 self.fail(error.to_string().into(), cx);
-                return false;
+                return;
             }
             None => {
                 self.fail("Choose a date.".into(), cx);
-                return false;
+                return;
             }
         };
 
@@ -170,14 +154,13 @@ impl DateEditor {
             this.update_in(cx, |this, window, cx| {
                 this.is_writing = false;
                 match written {
-                    Ok(()) => window.close_dialog(cx),
+                    Ok(()) => window.remove_window(),
                     Err(error) => this.fail(errors::message(&error), cx),
                 }
             })
             .ok();
         })
         .detach();
-        false
     }
 
     /// Shows why the date was not changed.
@@ -189,25 +172,59 @@ impl DateEditor {
 
 impl Render for DateEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        v_flex()
-            .gap_3()
+        let this = cx.weak_entity();
+        let accept = move |window: &mut Window, cx: &mut App| {
+            this.update(cx, |this, cx| this.apply(window, cx)).ok();
+        };
+        let on_click = accept.clone();
+        dialog_window::frame(&self.focus, accept, cx)
             .child(
                 h_flex()
-                    .gap_2()
+                    .flex_1()
+                    .items_start()
+                    .gap_4()
                     .child(
-                        div()
+                        Calendar::new(&self.date)
+                            .first_day_of_week(format::first_day_of_week())
+                            .flex_none(),
+                    )
+                    .child(
+                        v_flex()
                             .flex_1()
                             .min_w_0()
-                            .child(DatePicker::new(&self.date).accessibility_label("Date")),
-                    )
-                    .child(TimeField::new(&self.time))
-                    .child(Button::new("now").outline().label("Now").on_click(cx.listener(
-                        |this, _, window, cx| {
-                            this.fill_in_now(window, cx);
-                        },
-                    ))),
+                            .gap_3()
+                            .child(
+                                v_flex()
+                                    .gap_1()
+                                    .child(Label::new("Time").text_sm())
+                                    .child(TimeField::new(&self.time)),
+                            )
+                            .child(Button::new("now").outline().label("Set to Now").on_click(
+                                cx.listener(|this, _, window, cx| this.fill_in_now(window, cx)),
+                            ))
+                            .children(self.error.clone().map(|error| notice(error, cx))),
+                    ),
             )
-            .children(self.error.clone().map(|error| notice(error, cx)))
+            .child(
+                h_flex()
+                    .justify_end()
+                    .gap_2()
+                    .child(
+                        Button::new("change")
+                            .primary()
+                            .label("Change")
+                            .min_w_20()
+                            .disabled(self.is_writing)
+                            .on_click(move |_, window, cx| on_click(window, cx)),
+                    )
+                    .child(
+                        Button::new("cancel")
+                            .outline()
+                            .label("Cancel")
+                            .min_w_20()
+                            .on_click(|_, window, _| window.remove_window()),
+                    ),
+            )
     }
 }
 

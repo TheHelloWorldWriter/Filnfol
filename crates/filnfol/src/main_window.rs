@@ -1,21 +1,21 @@
-//! The window: title bar with menus, browser, tabs and status bar.
+//! The main window: menu bar, browser, tabs and status bar.
 
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock};
 
-use gpui_kit::component::link::Link;
 use gpui_kit::component::menu::AppMenuBar;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::status_bar::StatusBar;
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme as _, Theme, TitleBar, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Theme, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, Image, ImageFormat, InteractiveElement as _,
     IntoElement, ParentElement as _, Pixels, Render, SharedString, Styled as _, Subscription,
-    Window, WindowBounds, div, img, px,
+    Window, WindowBounds, div, px,
 };
 
+use crate::about_dialog;
 use crate::actions::{
     self, Exit, OpenWebsite, Refresh, ShowAbout, ShowAttributes, ShowDates, ShowDrive,
     ShowProperties, SortBy, SortDescending, ToggleAlwaysOnTop, ToggleFolderSizes, ToggleIcon,
@@ -29,13 +29,13 @@ use crate::selection::Selection;
 use crate::settings::Settings;
 
 /// The web page of the project.
-const WEBSITE: &str = env!("CARGO_PKG_REPOSITORY");
+pub const WEBSITE: &str = env!("CARGO_PKG_REPOSITORY");
 
 /// Narrowest and widest panel with the tree.
 const PANEL_WIDTHS: (Pixels, Pixels) = (px(180.), px(600.));
 
 /// The app icon.
-static APP_ICON: LazyLock<Arc<Image>> = LazyLock::new(|| {
+pub static APP_ICON: LazyLock<Arc<Image>> = LazyLock::new(|| {
     let svg = include_bytes!("../assets/filnfol.svg");
     Arc::new(Image::from_bytes(ImageFormat::Svg, svg.to_vec()))
 });
@@ -65,7 +65,7 @@ impl Page {
     }
 }
 
-/// The only window of the app.
+/// The main window.
 pub struct MainWindow {
     /// The user's choices.
     settings: Settings,
@@ -116,9 +116,7 @@ impl MainWindow {
             cx.on_release(|this, _| this.save_settings()),
             // Without a focus the shortcuts would stop working.
             cx.on_focus_lost(window, |this, window, cx| {
-                if !window.has_active_dialog(cx) {
-                    this.browser.update(cx, |browser, cx| browser.focus_tree(window, cx));
-                }
+                this.browser.update(cx, |browser, cx| browser.focus_tree(window, cx));
             }),
         ];
 
@@ -272,40 +270,6 @@ impl MainWindow {
         self.browser.update(cx, |browser, cx| browser.refresh(window, cx));
     }
 
-    /// Shows name, version and copyright.
-    fn on_about(&mut self, _: &ShowAbout, window: &mut Window, cx: &mut Context<Self>) {
-        // The dialog gives the focus back to where it was, which must not be the closing menu.
-        self.browser.update(cx, |browser, cx| browser.focus_tree(window, cx));
-        cx.defer_in(window, |_, window, cx| Self::open_about(window, cx));
-    }
-
-    /// Opens the About dialog.
-    fn open_about(window: &mut Window, cx: &mut App) {
-        window.open_dialog(cx, |dialog, _, cx| {
-            dialog.title("About Filnfol").w(px(360.)).child(
-                h_flex()
-                    .items_start()
-                    .gap_4()
-                    .child(img(APP_ICON.clone()).flex_none().size_12())
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .gap_1()
-                            .text_sm()
-                            .child(concat!("Version ", env!("CARGO_PKG_VERSION")))
-                            .child("Browse a drive and inspect its files and folders.")
-                            .child(
-                                div()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child("© 1997-2026 The Hello World Writer"),
-                            )
-                            .child(Link::new("website").href(WEBSITE).child("Filnfol on GitHub")),
-                    ),
-            )
-        });
-    }
-
     /// The tabs and the one that is open.
     fn render_pages(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let pages = self.pages();
@@ -353,7 +317,7 @@ impl Render for MainWindow {
             .on_action(cx.listener(Self::on_toggle_icon))
             .on_action(cx.listener(Self::on_toggle_folder_sizes))
             .on_action(cx.listener(Self::on_toggle_always_on_top))
-            .on_action(cx.listener(Self::on_about))
+            .on_action(|_: &ShowAbout, window, cx| about_dialog::open(window, cx))
             .on_action(cx.listener(|this, _: &ShowProperties, _, cx| {
                 this.open_page(Page::Properties, cx);
             }))
@@ -364,12 +328,13 @@ impl Render for MainWindow {
                 this.open_page(Page::Dates, cx);
             }))
             .child(
-                TitleBar::new().child(
-                    h_flex()
-                        .gap_2()
-                        .child(img(APP_ICON.clone()).flex_none().size_4())
-                        .child(self.menu_bar.clone()),
-                ),
+                h_flex()
+                    .flex_none()
+                    .h_9()
+                    .px_2()
+                    .border_b_1()
+                    .border_color(cx.theme().border)
+                    .child(self.menu_bar.clone()),
             )
             .child(
                 div().flex_1().min_h_0().child(

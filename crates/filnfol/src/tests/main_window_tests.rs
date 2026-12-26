@@ -39,6 +39,7 @@ impl<'a> Fixture<'a> {
             gpui_kit::init(cx);
             actions::bind_keys(cx);
             crate::browser::bind_keys(cx);
+            crate::dialog_window::bind_keys(cx);
         });
         let mut view = None;
         let window = cx.open_window(gpui_kit::size(px(820.), px(540.)), |window, cx| {
@@ -89,12 +90,31 @@ impl<'a> Fixture<'a> {
         self.cx.update_window(self.window, |_, window, cx| window.render_frame(cx)).unwrap();
     }
 
-    /// Waits until a dialog has faded in or out. It cannot be operated before that.
+    /// Waits until a menu has faded in or out. It cannot be operated before that.
     fn finish_animation(&mut self) {
         for _ in 0..10 {
             self.cx.executor().advance_clock(Duration::from_millis(100));
             self.settle();
         }
+    }
+
+    /// The window of the open dialog, if there is one.
+    fn dialog(&self) -> Option<AnyWindowHandle> {
+        self.cx.windows().into_iter().find(|window| *window != self.window)
+    }
+
+    /// Operates the open dialog, then waits for everything it started.
+    fn act_in_dialog<R>(&mut self, act: impl FnOnce(&mut Window, &mut App) -> R) -> R {
+        let dialog = self.dialog().expect("no dialog is open");
+        let result = self
+            .cx
+            .update_window(dialog, |_, window, cx| {
+                window.render_frame(cx);
+                act(window, cx)
+            })
+            .unwrap();
+        self.settle();
+        result
     }
 
     /// A path below the temporary folder.
@@ -296,24 +316,74 @@ fn dates_can_be_changed(cx: &mut TestAppContext) {
 
     let change_modified = ("change", times::TimeKind::Modified as usize);
     test.act(|window, cx| window.click(change_modified, cx));
-    test.act(|window, cx| assert!(window.has_active_dialog(cx)));
-    test.finish_animation();
-    test.click_control("change");
+    test.act_in_dialog(|window, cx| window.click("change", cx));
     assert_eq!(times::read(&file).unwrap().modified, Some(old));
-    test.act(|window, cx| assert!(!window.has_active_dialog(cx)));
-    test.finish_animation();
+    assert!(test.dialog().is_none());
 
     test.act(|window, cx| window.click(change_modified, cx));
-    test.act(|window, cx| assert!(window.has_active_dialog(cx)));
-    test.finish_animation();
-    test.click_control("now");
-    test.click_control("change");
+    test.act_in_dialog(|window, cx| window.click("now", cx));
+    test.act_in_dialog(|window, cx| window.click("change", cx));
     let new = times::read(&file).unwrap().modified.unwrap();
     assert!(SystemTime::now().duration_since(new).unwrap() < Duration::from_secs(60));
-    test.act(|window, cx| assert!(!window.has_active_dialog(cx)));
+    assert!(test.dialog().is_none());
+    test.update(|view, _, cx| {
+        assert_eq!(view.dates.read(cx).times().unwrap().modified, Some(new));
+    });
 }
 
-/// A dialog opened from a menu does not swallow the first click after it.
+/// In the date dialog, Enter changes the date and Escape does not. On a button, Enter presses it.
+#[gpui_kit::test]
+fn keys_work_in_the_date_dialog(cx: &mut TestAppContext) {
+    let mut test = Fixture::new(cx);
+    let file = test.path("zeta.txt");
+    let old = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+    times::write(&file, times::TimeKind::Modified, old).unwrap();
+    test.click("zeta.txt");
+    test.press(&["ctrl-3"]);
+    let change_modified = ("change", times::TimeKind::Modified as usize);
+
+    test.act(|window, cx| window.click(change_modified, cx));
+    test.act_in_dialog(|window, cx| window.click("now", cx));
+    test.act_in_dialog(|window, cx| window.press("escape", cx));
+    assert!(test.dialog().is_none());
+    assert_eq!(times::read(&file).unwrap().modified, Some(old));
+
+    test.act(|window, cx| window.click(change_modified, cx));
+    test.act_in_dialog(|window, cx| window.click("now", cx));
+    let mut presses = 0;
+    while test.act_in_dialog(|window, _| window.find("cancel").focused()) != Some(true) {
+        assert!(presses < 20, "Tab does not reach Cancel");
+        test.act_in_dialog(|window, cx| window.press("tab", cx));
+        presses += 1;
+    }
+    test.act_in_dialog(|window, cx| window.press("enter", cx));
+    assert!(test.dialog().is_none());
+    assert_eq!(times::read(&file).unwrap().modified, Some(old));
+
+    // The time field has the focus at the start.
+    test.act(|window, cx| window.click(change_modified, cx));
+    test.act_in_dialog(|window, cx| window.press("up", cx));
+    test.act_in_dialog(|window, cx| window.press("enter", cx));
+    assert!(test.dialog().is_none());
+    assert_ne!(times::read(&file).unwrap().modified, Some(old));
+}
+
+/// A dialog that cannot write the date stays open and says why.
+#[gpui_kit::test]
+fn a_failed_change_keeps_the_dialog_open(cx: &mut TestAppContext) {
+    let mut test = Fixture::new(cx);
+    let old = SystemTime::UNIX_EPOCH;
+    times::write(&test.path("zeta.txt"), times::TimeKind::Modified, old).unwrap();
+    test.click("zeta.txt");
+    test.press(&["ctrl-3"]);
+    test.act(|window, cx| window.click(("change", times::TimeKind::Modified as usize), cx));
+    fs::remove_file(test.path("zeta.txt")).unwrap();
+    test.act_in_dialog(|window, cx| window.click("now", cx));
+    test.act_in_dialog(|window, cx| window.click("change", cx));
+    assert!(test.dialog().is_some());
+}
+
+/// About opens from the menu, and the window reacts to the first click after it.
 #[gpui_kit::test]
 fn the_window_reacts_after_a_dialog_from_a_menu(cx: &mut TestAppContext) {
     let mut test = Fixture::new(cx);
@@ -321,10 +391,8 @@ fn the_window_reacts_after_a_dialog_from_a_menu(cx: &mut TestAppContext) {
     test.finish_animation();
     test.press(&["down", "down", "enter"]);
     test.finish_animation();
-    test.act(|window, cx| assert!(window.has_active_dialog(cx)));
-    test.press(&["escape"]);
-    test.finish_animation();
-    test.act(|window, cx| assert!(!window.has_active_dialog(cx)));
+    test.act_in_dialog(|window, cx| window.press("escape", cx));
+    assert!(test.dialog().is_none());
     test.click("zeta.txt");
     test.assert_selected("zeta.txt");
 }
