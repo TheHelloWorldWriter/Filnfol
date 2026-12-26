@@ -22,8 +22,10 @@ actions!(
         ToggleFolderSizes,
         /// Keeps the window above others, or stops doing so.
         ToggleAlwaysOnTop,
-        /// Opens the web page of the project.
-        OpenWebsite,
+        /// Opens the online help.
+        OpenHelp,
+        /// Opens the source code of the project.
+        OpenGitHub,
         /// Shows name, version and copyright.
         ShowAbout,
         /// Opens the Properties tab.
@@ -50,6 +52,7 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("alt-f4", Exit, None),
         KeyBinding::new("ctrl-d", ShowDrive, None),
+        KeyBinding::new("f1", OpenHelp, None),
         KeyBinding::new("f5", Refresh, None),
         KeyBinding::new("ctrl-1", ShowProperties, None),
         KeyBinding::new("ctrl-2", ShowAttributes, None),
@@ -87,7 +90,8 @@ fn menus(settings: &Settings) -> Vec<Menu> {
             MenuItem::action("Always on Top", ToggleAlwaysOnTop).checked(settings.always_on_top),
         ]),
         Menu::new("Help").items([
-            MenuItem::action("Filnfol on GitHub", OpenWebsite),
+            MenuItem::action("Filnfol Help", OpenHelp),
+            MenuItem::action("Filnfol on GitHub", OpenGitHub),
             MenuItem::separator(),
             MenuItem::action("About Filnfol", ShowAbout),
         ]),

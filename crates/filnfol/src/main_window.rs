@@ -17,19 +17,17 @@ use gpui_kit::{
 
 use crate::about_dialog;
 use crate::actions::{
-    self, Exit, OpenWebsite, Refresh, ShowAbout, ShowAttributes, ShowDates, ShowDrive,
+    self, Exit, OpenGitHub, OpenHelp, Refresh, ShowAbout, ShowAttributes, ShowDates, ShowDrive,
     ShowProperties, SortBy, SortDescending, ToggleAlwaysOnTop, ToggleFolderSizes, ToggleIcon,
 };
 use crate::always_on_top;
 use crate::attributes_tab::AttributesTab;
 use crate::browser::{Browser, BrowserEvent};
 use crate::dates_tab::DatesTab;
+use crate::links;
 use crate::properties_tab::PropertiesTab;
 use crate::selection::Selection;
 use crate::settings::Settings;
-
-/// The web page of the project.
-pub const WEBSITE: &str = env!("CARGO_PKG_REPOSITORY");
 
 /// Narrowest and widest panel with the tree.
 const PANEL_WIDTHS: (Pixels, Pixels) = (px(180.), px(600.));
@@ -303,7 +301,8 @@ impl Render for MainWindow {
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .on_action(|_: &Exit, window, _| window.remove_window())
-            .on_action(|_: &OpenWebsite, _, cx| cx.open_url(WEBSITE))
+            .on_action(|_: &OpenHelp, _, cx| cx.open_url(links::HELP))
+            .on_action(|_: &OpenGitHub, _, cx| cx.open_url(links::GITHUB))
             .on_action(cx.listener(|this, _: &ShowDrive, _, cx| {
                 this.browser.update(cx, |browser, cx| browser.select_drive(cx));
             }))

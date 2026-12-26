@@ -382,13 +382,21 @@ fn a_failed_change_keeps_the_dialog_open(cx: &mut TestAppContext) {
     assert!(test.dialog().is_some());
 }
 
+/// F1 opens the online help in the browser.
+#[gpui_kit::test]
+fn f1_opens_the_help(cx: &mut TestAppContext) {
+    let mut test = Fixture::new(cx);
+    test.press(&["f1"]);
+    assert_eq!(test.cx.opened_url().as_deref(), Some(links::HELP));
+}
+
 /// About opens from the menu, and the window reacts to the first click after it.
 #[gpui_kit::test]
 fn the_window_reacts_after_a_dialog_from_a_menu(cx: &mut TestAppContext) {
     let mut test = Fixture::new(cx);
     test.act(|window, cx| window.within("app-menu-bar").within(2usize).click("menu", cx));
     test.finish_animation();
-    test.press(&["down", "down", "enter"]);
+    test.press(&["down", "down", "down", "enter"]);
     test.finish_animation();
     test.act_in_dialog(|window, cx| window.press("escape", cx));
     assert!(test.dialog().is_none());

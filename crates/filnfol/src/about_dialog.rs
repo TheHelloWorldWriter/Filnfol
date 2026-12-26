@@ -9,7 +9,8 @@ use gpui_kit::{
 };
 
 use crate::dialog_window;
-use crate::main_window::{APP_ICON, WEBSITE};
+use crate::links;
+use crate::main_window::APP_ICON;
 
 /// The contents of the dialog.
 struct AboutDialog {
@@ -59,7 +60,9 @@ impl Render for AboutDialog {
                                     .text_color(cx.theme().muted_foreground)
                                     .child("© 1997-2026 The Hello World Writer"),
                             )
-                            .child(Link::new("website").href(WEBSITE).child("Filnfol on GitHub")),
+                            .child(
+                                Link::new("github").href(links::GITHUB).child("Filnfol on GitHub"),
+                            ),
                     ),
             )
             .child(

@@ -14,6 +14,7 @@ mod drive_picker;
 mod errors;
 mod folder_count;
 mod folder_tree;
+mod links;
 mod main_window;
 mod properties_tab;
 mod selection;
