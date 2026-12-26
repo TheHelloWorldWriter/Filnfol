@@ -80,12 +80,6 @@ impl DatesTab {
         .detach();
     }
 
-    /// The dates that were read.
-    #[cfg(test)]
-    pub fn times(&self) -> Option<ItemTimes> {
-        self.times
-    }
-
     /// Opens the dialog that changes one of the dates.
     fn change(&mut self, kind: TimeKind, window: &mut Window, cx: &mut Context<Self>) {
         if let (Some(path), Some(times)) = (self.path.clone(), self.times) {
@@ -133,3 +127,7 @@ impl Render for DatesTab {
         )
     }
 }
+
+#[cfg(test)]
+#[path = "tests/dates_tab_tests.rs"]
+mod tests;

@@ -123,21 +123,6 @@ impl PropertiesTab {
         cx.notify();
     }
 
-    /// The size of the selected file, once it is read.
-    #[cfg(test)]
-    pub fn size(&self) -> Option<u64> {
-        match &self.details {
-            Details::Item(item) => item.size,
-            _ => None,
-        }
-    }
-
-    /// The count of the selected folder, if there is one.
-    #[cfg(test)]
-    pub fn count(&self) -> Option<&Entity<FolderCount>> {
-        self.count.as_ref()
-    }
-
     /// Counts the selected folder. Does nothing for a drive or file.
     fn start_count(&mut self, cx: &mut Context<Self>) {
         if self.selection.is_folder() {
@@ -413,28 +398,5 @@ fn render_image(icon: IconPixels) -> Option<Arc<RenderImage>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Numbers agree with their nouns.
-    #[test]
-    fn contains_uses_the_right_plural() {
-        let totals = FolderTotals { files: 1, folders: 0, ..Default::default() };
-        assert_eq!(contains(totals), "1 file, 0 folders");
-    }
-
-    /// Only what was left out is mentioned.
-    #[test]
-    fn left_out_lists_reasons() {
-        assert!(left_out(FolderTotals::default()).is_empty());
-        let totals =
-            FolderTotals { unreadable_folders: 1, online_only_folders: 2, ..Default::default() };
-        assert_eq!(
-            left_out(totals),
-            [
-                "Not included: 1 folder that could not be opened.",
-                "Not included: the contents of 2 folders available only online.",
-            ]
-        );
-    }
-}
+#[path = "tests/properties_tab_tests.rs"]
+mod tests;

@@ -18,4 +18,5 @@ pub mod times;
 mod win32;
 
 #[cfg(test)]
+#[path = "tests/test_support.rs"]
 mod test_support;

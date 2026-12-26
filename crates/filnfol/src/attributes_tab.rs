@@ -72,12 +72,6 @@ impl AttributesTab {
         cx.notify();
     }
 
-    /// The attributes that were read.
-    #[cfg(test)]
-    pub fn saved(&self) -> Option<Attributes> {
-        self.saved
-    }
-
     /// Whether the check boxes differ from the folder or file.
     fn has_changes(&self) -> bool {
         self.saved.is_some_and(|saved| saved != self.edited)
@@ -171,3 +165,7 @@ impl Render for AttributesTab {
         )
     }
 }
+
+#[cfg(test)]
+#[path = "tests/attributes_tab_tests.rs"]
+mod tests;
