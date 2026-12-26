@@ -195,6 +195,20 @@ impl Look {
         ]
     }
 
+    /// The edges of a tab whose right side is covered by the selected one.
+    pub fn raised_tab_before(&self) -> Vec<BoxShadow> {
+        vec![self.edge(1., 1., self.light)]
+    }
+
+    /// The edges of a tab whose left side is hidden behind the selected one.
+    pub fn raised_tab_after(&self) -> Vec<BoxShadow> {
+        vec![
+            self.edge(-2., 0., self.raised_inner),
+            self.edge(-1., 0., self.raised_outer),
+            self.edge(0., 1., self.light),
+        ]
+    }
+
     /// The edges of a sunken surface.
     pub fn sunken(&self) -> Vec<BoxShadow> {
         vec![

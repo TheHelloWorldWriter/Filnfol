@@ -32,10 +32,10 @@ use crate::strings::tabs;
 /// Space between the panels, and between them and the edges of the window.
 const GAP: Pixels = px(12.);
 
-/// Height of the selected tab.
-const TAB_HEIGHT: Pixels = px(30.);
+/// Height of the tabs above the page.
+const TAB_HEIGHT: Pixels = px(28.);
 
-/// How far the selected tab reaches over the page and the tabs next to it.
+/// How far the selected tab reaches above and over the tabs next to it.
 const TAB_OVERLAP: Pixels = px(2.);
 
 /// Narrowest and widest panel with the tree.
@@ -300,7 +300,7 @@ impl MainWindow {
         div()
             .relative()
             .size_full()
-            .pt(TAB_HEIGHT - TAB_OVERLAP)
+            .pt(TAB_HEIGHT)
             .child(page)
             .child(self.render_tabs(current, look, cx))
     }
@@ -308,27 +308,45 @@ impl MainWindow {
     /// The row of tabs.
     fn render_tabs(&self, current: Page, look: Look, cx: &Context<Self>) -> impl IntoElement {
         let pages = self.pages();
+        let current_ix = pages.iter().position(|page| *page == current);
         let tab = |ix: usize, page: Page| {
             let is_current = page == current;
+            // Tabs are drawn from left to right, so the one after the selected tab would cover its
+            // edge. It starts next to it instead.
+            let is_before = current_ix == Some(ix + 1);
+            let is_after = current_ix.is_some_and(|current| current + 1 == ix);
+            let edges = if is_before {
+                look.raised_tab_before()
+            } else if is_after {
+                look.raised_tab_after()
+            } else {
+                look.raised_tab()
+            };
             Tab::new(("page", ix))
                 .accessibility_label(page.label())
                 .selected(is_current)
                 .set_position(ix + 1, pages.len())
                 .bg(look.face)
                 .rounded_t(px(4.))
-                .shadow(look.raised_tab())
-                .focus_visible(|style| style.shadow(look.focused(look.raised_tab())))
+                .shadow(edges.clone())
+                .focus_visible(|style| style.shadow(look.focused(edges)))
                 .child(page.label())
                 .on_click(cx.listener(move |this, _, _, cx| this.open_page(page, cx)))
                 .map(|this| {
                     if is_current {
-                        this.h(TAB_HEIGHT)
+                        // Down to the end of the page's top line.
+                        this.h(TAB_HEIGHT + look.line())
                             .px(px(17.))
-                            .mx(-TAB_OVERLAP)
+                            .ml(-TAB_OVERLAP)
                             .font_weight(FontWeight::BOLD)
                     } else {
-                        this.h(TAB_HEIGHT - 2. * TAB_OVERLAP).mt(TAB_OVERLAP).px(px(14.))
+                        this.h(TAB_HEIGHT - TAB_OVERLAP).mt(TAB_OVERLAP).px(px(14.))
                     }
+                })
+                .when(is_before, |this| this.rounded_tr(px(0.)))
+                .when(is_after, |this| {
+                    // One line of space, because the position may not be a whole pixel.
+                    this.rounded_tl(px(0.)).ml(look.line()).pl(px(14.) - TAB_OVERLAP - look.line())
                 })
         };
         Tabs::new("pages")
