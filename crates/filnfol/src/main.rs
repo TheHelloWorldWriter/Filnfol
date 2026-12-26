@@ -4,7 +4,6 @@
 
 mod about_dialog;
 mod actions;
-mod always_on_top;
 mod attributes_tab;
 mod browser;
 mod date_dialog;
@@ -14,18 +13,23 @@ mod drive_picker;
 mod errors;
 mod folder_count;
 mod folder_tree;
+mod icons;
 mod links;
+mod look;
 mod main_window;
+mod menu_bar;
+mod native_window;
 mod properties_tab;
 mod selection;
 mod settings;
 mod strings;
+mod tree_lines;
+mod windows_icon;
 
 use std::env;
 use std::path::{Component, Prefix};
 
 use filnfol_core::drives;
-use gpui_kit::component::Theme;
 use gpui_kit::{
     AppContext as _, TaskExt as _, TitlebarOptions, WindowBounds, WindowOptions, px, size,
 };
@@ -48,7 +52,7 @@ fn main() {
         gpui_kit::init(cx);
         actions::bind_keys(cx);
         browser::bind_keys(cx);
-        Theme::sync_system_appearance(None, cx);
+        look::sync(None, cx);
 
         let window_size = size(
             px(settings.window_width.max(MIN_WIDTH)),

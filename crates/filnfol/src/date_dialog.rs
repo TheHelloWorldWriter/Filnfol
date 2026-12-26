@@ -5,20 +5,19 @@ use std::time::SystemTime;
 
 use filnfol_core::format;
 use filnfol_core::times::{self, TimeKind};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::calendar::{Calendar, CalendarState, Date};
-use gpui_kit::component::label::Label;
 use gpui_kit::component::time_field::{HourCycle, TimeField, TimeFieldState, TimePrecision};
-use gpui_kit::component::{Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, IntoElement,
-    ParentElement as _, Render, SharedString, Styled as _, WeakEntity, Window, px, size,
+    ParentElement as _, Render, SharedString, Styled as _, WeakEntity, Window, div, px, size,
 };
 use jiff::civil::DateTime;
 
 use crate::dates_tab::DatesTab;
 use crate::dialog_window;
 use crate::errors;
+use crate::look::{self, Look};
 use crate::properties_tab::notice;
 use crate::strings::{self, dates};
 
@@ -172,13 +171,14 @@ impl DateEditor {
 }
 
 impl Render for DateEditor {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let look = Look::new(window, cx);
         let this = cx.weak_entity();
         let accept = move |window: &mut Window, cx: &mut App| {
             this.update(cx, |this, cx| this.apply(window, cx)).ok();
         };
         let on_click = accept.clone();
-        dialog_window::frame(&self.focus, accept, cx)
+        dialog_window::frame(&self.focus, accept, look)
             .child(
                 h_flex()
                     .flex_1()
@@ -187,7 +187,9 @@ impl Render for DateEditor {
                     .child(
                         Calendar::new(&self.date)
                             .first_day_of_week(format::first_day_of_week())
-                            .flex_none(),
+                            .flex_none()
+                            .bg(look.well)
+                            .rounded(look::RADIUS),
                     )
                     .child(
                         v_flex()
@@ -197,10 +199,10 @@ impl Render for DateEditor {
                             .child(
                                 v_flex()
                                     .gap_1()
-                                    .child(Label::new(dates::TIME).text_sm())
-                                    .child(TimeField::new(&self.time)),
+                                    .child(div().text_color(look.dim).child(dates::TIME))
+                                    .child(TimeField::new(&self.time).bg(look.well)),
                             )
-                            .child(Button::new("now").outline().label(dates::SET_TO_NOW).on_click(
+                            .child(look.button("now", dates::SET_TO_NOW).on_click(
                                 cx.listener(|this, _, window, cx| this.fill_in_now(window, cx)),
                             ))
                             .children(self.error.clone().map(|error| notice(error, cx))),
@@ -211,17 +213,13 @@ impl Render for DateEditor {
                     .justify_end()
                     .gap_2()
                     .child(
-                        Button::new("change")
-                            .primary()
-                            .label(dates::CHANGE)
+                        look.button("change", dates::CHANGE)
                             .min_w_20()
                             .disabled(self.is_writing)
                             .on_click(move |_, window, cx| on_click(window, cx)),
                     )
                     .child(
-                        Button::new("cancel")
-                            .outline()
-                            .label(dates::CANCEL)
+                        look.button("cancel", dates::CANCEL)
                             .min_w_20()
                             .on_click(|_, window, _| window.remove_window()),
                     ),

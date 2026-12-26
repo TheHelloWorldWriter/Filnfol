@@ -1,9 +1,7 @@
 //! Commands, their shortcuts and the menus.
 
 use filnfol_core::listing::SortKey;
-use gpui_kit::component::GlobalState;
-use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::{Action, App, Entity, KeyBinding, Menu, MenuItem, actions};
+use gpui_kit::{Action, App, KeyBinding, Menu, MenuItem, OwnedMenu, actions};
 
 use crate::settings::Settings;
 use crate::strings::{self, menu};
@@ -29,6 +27,8 @@ actions!(
         OpenGitHub,
         /// Shows name, version and copyright.
         ShowAbout,
+        /// Opens the first menu, or closes the open one.
+        ToggleMenuBar,
         /// Opens the Properties tab.
         ShowProperties,
         /// Opens the Attributes tab.
@@ -55,6 +55,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-d", ShowDrive, None),
         KeyBinding::new("f1", OpenHelp, None),
         KeyBinding::new("f5", Refresh, None),
+        KeyBinding::new("f10", ToggleMenuBar, None),
         KeyBinding::new("ctrl-1", ShowProperties, None),
         KeyBinding::new("ctrl-2", ShowAttributes, None),
         KeyBinding::new("ctrl-3", ShowDates, None),
@@ -62,7 +63,7 @@ pub fn bind_keys(cx: &mut App) {
 }
 
 /// The menus, with check marks that match the settings.
-fn menus(settings: &Settings) -> Vec<Menu> {
+pub fn menus(settings: &Settings) -> Vec<OwnedMenu> {
     let sort_by = |label: &'static str, key: SortKey| {
         MenuItem::action(label, SortBy(key)).checked(settings.sort_by == key)
     };
@@ -70,7 +71,7 @@ fn menus(settings: &Settings) -> Vec<Menu> {
         MenuItem::action(label, SortDescending(descending))
             .checked(settings.sort_descending == descending)
     };
-    vec![
+    let menus = [
         Menu::new(menu::FILE).items([MenuItem::action(menu::EXIT, Exit)]),
         Menu::new(menu::VIEW).items([
             MenuItem::action(menu::DRIVE_PROPERTIES, ShowDrive),
@@ -97,13 +98,6 @@ fn menus(settings: &Settings) -> Vec<Menu> {
             MenuItem::separator(),
             MenuItem::action(strings::ABOUT, ShowAbout),
         ]),
-    ]
-}
-
-/// Builds the menus again after a setting changed. Shortcuts must be bound before.
-pub fn update_menus(menu_bar: &Entity<AppMenuBar>, settings: &Settings, cx: &mut App) {
-    cx.set_menus(menus(settings));
-    let owned = menus(settings).into_iter().map(Menu::owned).collect();
-    GlobalState::global_mut(cx).set_app_menus(owned);
-    menu_bar.update(cx, |menu_bar, cx| menu_bar.reload(cx));
+    ];
+    menus.into_iter().map(Menu::owned).collect()
 }

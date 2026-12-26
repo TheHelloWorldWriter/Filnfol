@@ -7,22 +7,22 @@ use filnfol_core::{drives, listing, listing::SortOrder};
 use gpui_kit::component::list::ListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::tree::{TreeEntry, TreeEvent, TreeState, tree};
-use gpui_kit::component::{
-    ActiveTheme as _, Icon, IconName, IndexPath, Sizable as _, h_flex, v_flex,
-};
+use gpui_kit::component::{Icon, IconName, IndexPath, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, AppContext as _, ClickEvent, Context, Entity, EventEmitter, Focusable as _,
+    App, AppContext as _, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Focusable as _,
     InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, ParentElement as _, Render,
     ScrollStrategy, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
-    TestSupportExt as _, WeakEntity, Window, actions, div, rems,
+    TestSupportExt as _, WeakEntity, Window, actions, div, img, px,
 };
 
-use crate::drive_picker::DriveChoice;
+use crate::drive_picker::{self, DriveChoice};
 use crate::errors;
 use crate::folder_tree::{FolderTree, NodeId};
+use crate::icons;
+use crate::look::{self, Look};
 use crate::selection::Selection;
-use crate::strings;
+use crate::{strings, tree_lines, windows_icon};
 
 /// How long a folder may take to read before the tree says that it is loading.
 const SLOW_READ: Duration = Duration::from_millis(200);
@@ -100,6 +100,8 @@ pub struct Browser {
     selected: Option<NodeId>,
     /// Order of the items in each folder.
     order: SortOrder,
+    /// Whether the tree lost the focus only for as long as a menu is open.
+    is_interrupted: bool,
     /// Letters typed to find a name, and when the last one was typed.
     typed: Option<(String, Instant)>,
     /// Keeps the event handlers alive.
@@ -141,6 +143,7 @@ impl Browser {
             tree,
             selected: None,
             order,
+            is_interrupted: false,
             typed: None,
             _subscriptions: subscriptions,
         };
@@ -170,6 +173,17 @@ impl Browser {
     /// Moves the keyboard focus to the tree.
     pub fn focus_tree(&self, window: &mut Window, cx: &mut Context<Self>) {
         self.tree.update(cx, |tree, cx| tree.focus(window, cx));
+    }
+
+    /// The keyboard focus of the tree.
+    pub fn tree_focus(&self, cx: &App) -> FocusHandle {
+        self.tree.focus_handle(cx)
+    }
+
+    /// Says whether the tree lost the focus only for as long as a menu is open. It then goes on
+    /// looking as if it had the focus.
+    pub fn set_interrupted(&mut self, is_interrupted: bool) {
+        self.is_interrupted = is_interrupted;
     }
 
     /// Shows another drive, or the same one from the start.
@@ -231,9 +245,13 @@ impl Browser {
         self.show_drives(window, cx);
     }
 
-    /// Asks a drive for its name and kind in the background.
+    /// Asks a drive for its name, kind and icon in the background.
     fn ask_drive(&self, letter: char, window: &mut Window, cx: &mut Context<Self>) {
         let summary = cx.background_spawn(async move { drives::summary(letter) });
+        let icon_size = drive_picker::ICON_SIZE * window.scale_factor();
+        let icon_size = f32::from(icon_size).round() as u32;
+        let icon = cx
+            .background_spawn(async move { windows_icon::load(&drives::root(letter), icon_size) });
         cx.spawn_in(window, async move |this, cx| {
             let summary = summary.await;
             this.update_in(cx, |this, window, cx| {
@@ -242,6 +260,19 @@ impl Browser {
                     this.show_drives(window, cx);
                     if letter == this.drive {
                         cx.emit(BrowserEvent::DriveNamed);
+                    }
+                }
+            })
+            .ok();
+
+            let icon = icon.await;
+            this.update_in(cx, |this, window, cx| {
+                let drive = this.drives.iter_mut().find(|drive| drive.letter() == letter);
+                if let Some((drive, icon)) = drive.zip(icon) {
+                    let old = drive.set_icon(icon);
+                    this.show_drives(window, cx);
+                    if let Some(old) = old {
+                        cx.drop_image(old, Some(window));
                     }
                 }
             })
@@ -516,55 +547,69 @@ impl Browser {
         }
     }
 
-    /// One row of the tree.
-    fn render_row(browser: &WeakEntity<Self>, entry: &TreeEntry, cx: &App) -> ListItem {
+    /// One row of the tree: lines, arrow, icon and name.
+    fn render_row(
+        &self,
+        ix: usize,
+        entry: &TreeEntry,
+        is_selected: bool,
+        has_focus: bool,
+        browser: WeakEntity<Self>,
+        look: Look,
+    ) -> ListItem {
         let id = entry.item().id.clone();
-        let label = entry.item().label.clone();
         let is_folder = entry.is_folder();
-        let indent = rems(entry.depth() as f32);
+        let (surface, ink) = match (is_selected, has_focus) {
+            (false, _) if entry.is_disabled() => (None, look.dim),
+            (false, _) => (None, look.ink),
+            (true, true) => (Some(look.selection), look.selection_ink),
+            (true, false) => (Some(look.face), look.ink),
+        };
 
-        let arrow = div().id("arrow").test_support().flex_none().size_4().when(is_folder, |this| {
-            let browser = browser.clone();
-            let id = id.clone();
-            this.child(
-                Icon::new(if entry.is_expanded() {
-                    IconName::ChevronDown
-                } else {
-                    IconName::ChevronRight
+        let lines = tree_lines::Lines {
+            levels: self.folders.followed_levels(&id),
+            is_first: ix == 0,
+            is_open: is_folder.then(|| entry.is_expanded()),
+            color: if surface.is_some() { ink.opacity(0.7) } else { look.dots },
+            is_selected,
+        };
+        let arrow = {
+            let (browser, id) = (browser.clone(), id.clone());
+            div()
+                .id("arrow")
+                .test_support()
+                .absolute()
+                .left(tree_lines::width(entry.depth()))
+                .w(tree_lines::LEVEL_WIDTH)
+                .h_full()
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    browser.update(cx, |this, cx| this.toggle_folder(&id, cx)).ok();
                 })
-                .small()
-                .text_color(cx.theme().muted_foreground),
-            )
-            .on_click(move |_, _, cx| {
-                cx.stop_propagation();
-                browser.update(cx, |this, cx| this.toggle_folder(&id, cx)).ok();
-            })
+        };
+        let icon = (!entry.is_disabled()).then(|| match (is_folder, entry.is_expanded()) {
+            (true, true) => &icons::OPEN_FOLDER,
+            (true, false) => &icons::FOLDER,
+            (false, _) => &icons::FILE,
         });
-        let icon = (!entry.is_disabled()).then(|| {
-            let (name, color) = match (is_folder, entry.is_expanded()) {
-                (true, true) => (IconName::FolderOpen, cx.theme().yellow),
-                (true, false) => (IconName::Folder, cx.theme().yellow),
-                (false, _) => (IconName::File, cx.theme().muted_foreground),
-            };
-            Icon::new(name).small().text_color(color)
-        });
+        let content = h_flex()
+            .relative()
+            .w_full()
+            .h(tree_lines::ROW_HEIGHT)
+            .pl(tree_lines::width(entry.depth() + 1))
+            .rounded(px(2.))
+            .text_color(ink)
+            .when_some(surface, |this, surface| this.bg(surface))
+            .child(lines.render(look))
+            .when(is_folder, |this| this.child(arrow))
+            .children(icon.map(|icon| img((*icon).clone()).flex_none().size_4().ml_0p5()))
+            .child(div().pl(px(6.)).min_w_0().truncate().child(entry.item().label.clone()));
 
-        let browser = browser.clone();
         ListItem::new(id.clone())
-            .h_6()
-            .py_0()
-            .px_1()
-            .mr_2()
-            .text_sm()
-            .rounded(cx.theme().radius)
-            .child(
-                h_flex()
-                    .pl(indent)
-                    .gap_1()
-                    .child(arrow)
-                    .children(icon)
-                    .child(div().min_w_0().truncate().child(label)),
-            )
+            .p_0()
+            .rounded(px(2.))
+            .text_size(look::TEXT_SIZE)
+            .child(content)
             .on_click(move |event: &ClickEvent, _, cx| {
                 // The tree would also open or close the folder. Leave that to the second click.
                 if event.click_count() % 2 == 1 {
@@ -581,17 +626,33 @@ impl Render for Browser {
         // Shift+Tab could not leave it.
         let tree_focus = self.tree.focus_handle(cx);
         let is_tab_stop = !tree_focus.is_focused(window);
-        let browser = cx.weak_entity();
+        let has_focus = self.is_interrupted || tree_focus.is_focused(window);
+        let browser = cx.entity();
+        let look = Look::new(window, cx);
+        let is_picker_focused =
+            self.picker.focus_handle(cx).is_focused(window) && window.last_input_was_keyboard();
+        let picker_edges =
+            if is_picker_focused { look.focused(look.sunken()) } else { look.sunken() };
         v_flex()
             .size_full()
-            .bg(cx.theme().sidebar)
+            .gap_1()
             .child(
-                div().p_2().child(
+                div().flex_none().h_6().child(
                     Select::new(&self.picker)
                         .id("drives")
                         .accessibility_label(strings::browser::DRIVE_PICKER)
                         .placeholder(SharedString::from(format!("{}:", self.drive)))
-                        .w_full(),
+                        .icon(Icon::new(IconName::ChevronDown))
+                        .appearance(false)
+                        .w_full()
+                        .h_6()
+                        .py_0()
+                        .pl(px(7.))
+                        .pr_2()
+                        .text_size(look::TEXT_SIZE)
+                        .bg(look.well)
+                        .rounded(look::RADIUS)
+                        .shadow(picker_edges),
                 ),
             )
             .child(
@@ -601,8 +662,10 @@ impl Render for Browser {
                     .key_context("Browser")
                     .flex_1()
                     .min_h_0()
-                    .pl_2()
-                    .pb_2()
+                    .p_1()
+                    .bg(look.well)
+                    .rounded(look::RADIUS)
+                    .shadow(look.sunken())
                     .on_action(cx.listener(Self::on_select_above))
                     .on_action(cx.listener(Self::on_select_below))
                     .on_action(cx.listener(Self::on_select_first))
@@ -613,8 +676,9 @@ impl Render for Browser {
                     .on_action(cx.listener(Self::on_close_or_leave))
                     .on_action(cx.listener(Self::on_toggle_open))
                     .on_key_down(cx.listener(Self::on_key_down))
-                    .child(tree(&self.tree, move |_, entry, _, _, cx| {
-                        Self::render_row(&browser, entry, cx)
+                    .child(tree(&self.tree, move |ix, entry, is_selected, _, cx| {
+                        let weak = browser.downgrade();
+                        browser.read(cx).render_row(ix, entry, is_selected, has_focus, weak, look)
                     })),
             )
     }

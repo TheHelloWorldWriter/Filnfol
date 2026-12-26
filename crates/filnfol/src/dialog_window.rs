@@ -1,10 +1,13 @@
 //! What the dialogs share: each is a real window that blocks the main window.
 
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::{
     App, Bounds, Div, Entity, FocusHandle, InteractiveElement as _, Pixels, Render, Size,
     Styled as _, TaskExt as _, TitlebarOptions, Window, WindowBounds, WindowKind, WindowOptions,
 };
+
+use crate::look::{self, Look};
+use crate::native_window;
 
 /// Opens a dialog in the middle of `parent`. `size` includes the title bar.
 pub fn open<V: Render>(
@@ -25,7 +28,12 @@ pub fn open<V: Render>(
         is_minimizable: false,
         ..Default::default()
     };
-    gpui_kit::open_window(options, cx, build).detach_and_log_err(cx);
+    gpui_kit::open_window(options, cx, move |window, cx| {
+        let view = build(window, cx);
+        view.update(cx, |_, cx| native_window::color_title_bar(window, cx));
+        view
+    })
+    .detach_and_log_err(cx);
 }
 
 /// The outer element of a dialog. Escape closes it. Enter calls `on_enter`, unless a button has
@@ -33,7 +41,7 @@ pub fn open<V: Render>(
 pub fn frame(
     focus: &FocusHandle,
     on_enter: impl Fn(&mut Window, &mut App) + 'static,
-    cx: &App,
+    look: Look,
 ) -> Div {
     v_flex()
         .track_focus(focus)
@@ -46,6 +54,7 @@ pub fn frame(
         .size_full()
         .p_4()
         .gap_4()
-        .bg(cx.theme().background)
-        .text_color(cx.theme().foreground)
+        .bg(look.face)
+        .text_color(look.ink)
+        .text_size(look::TEXT_SIZE)
 }

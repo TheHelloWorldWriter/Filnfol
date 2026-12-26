@@ -1,43 +1,45 @@
 //! The main window: menu bar, browser, tabs and status bar.
 
 use std::path::PathBuf;
-use std::sync::{Arc, LazyLock};
 
-use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::component::resizable::{h_resizable, resizable_panel};
-use gpui_kit::component::status_bar::StatusBar;
-use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme as _, Theme, h_flex, v_flex};
+use gpui_kit::base::{Tab, Tabs, h_resizable, resizable_panel};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, Image, ImageFormat, InteractiveElement as _,
-    IntoElement, ParentElement as _, Pixels, Render, SharedString, Styled as _, Subscription,
-    Window, WindowBounds, div, px,
+    App, AppContext as _, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, Render, SharedString, Styled as _, Subscription, Window,
+    WindowBounds, div, px,
 };
 
 use crate::about_dialog;
 use crate::actions::{
     self, Exit, OpenGitHub, OpenHelp, Refresh, ShowAbout, ShowAttributes, ShowDates, ShowDrive,
     ShowProperties, SortBy, SortDescending, ToggleAlwaysOnTop, ToggleFolderSizes, ToggleIcon,
+    ToggleMenuBar,
 };
-use crate::always_on_top;
 use crate::attributes_tab::AttributesTab;
 use crate::browser::{Browser, BrowserEvent};
 use crate::dates_tab::DatesTab;
 use crate::links;
+use crate::look::{self, Look};
+use crate::menu_bar::MenuBar;
+use crate::native_window;
 use crate::properties_tab::PropertiesTab;
 use crate::selection::Selection;
 use crate::settings::Settings;
 use crate::strings::tabs;
 
+/// Space between the panels, and between them and the edges of the window.
+const GAP: Pixels = px(12.);
+
+/// Height of the selected tab.
+const TAB_HEIGHT: Pixels = px(30.);
+
+/// How far the selected tab reaches over the page and the tabs next to it.
+const TAB_OVERLAP: Pixels = px(2.);
+
 /// Narrowest and widest panel with the tree.
 const PANEL_WIDTHS: (Pixels, Pixels) = (px(180.), px(600.));
-
-/// The app icon.
-pub static APP_ICON: LazyLock<Arc<Image>> = LazyLock::new(|| {
-    let svg = include_bytes!("../assets/filnfol.svg");
-    Arc::new(Image::from_bytes(ImageFormat::Svg, svg.to_vec()))
-});
 
 /// A tab of the right panel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,7 +73,7 @@ pub struct MainWindow {
     /// Where they are saved; `None` to not save them.
     settings_file: Option<PathBuf>,
     /// The menu bar.
-    menu_bar: Entity<AppMenuBar>,
+    menu_bar: Entity<MenuBar>,
     /// The left panel.
     browser: Entity<Browser>,
     /// The first tab.
@@ -97,9 +99,9 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let menu_bar = AppMenuBar::new(cx);
-        actions::update_menus(&menu_bar, &settings, cx);
-        always_on_top::set(window, settings.always_on_top);
+        let menu_bar = cx.new(|cx| MenuBar::new(actions::menus(&settings), window, cx));
+        native_window::set_always_on_top(window, settings.always_on_top);
+        native_window::color_title_bar(window, cx);
 
         let browser = cx.new(|cx| Browser::new(drive, settings.sort_order(), window, cx));
         browser.update(cx, |browser, cx| browser.focus_tree(window, cx));
@@ -109,7 +111,7 @@ impl MainWindow {
                 BrowserEvent::DriveNamed => this.update_drive_name(cx),
             }),
             cx.observe_window_appearance(window, |_, window, cx| {
-                Theme::sync_system_appearance(Some(window), cx);
+                look::sync(Some(window), cx);
             }),
             cx.observe_window_bounds(window, |this, window, _| this.remember_bounds(window)),
             cx.on_release(|this, _| this.save_settings()),
@@ -205,7 +207,8 @@ impl MainWindow {
     /// Changes the settings and updates the menus.
     fn change_settings(&mut self, change: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
         change(&mut self.settings);
-        actions::update_menus(&self.menu_bar, &self.settings, cx);
+        let menus = actions::menus(&self.settings);
+        self.menu_bar.update(cx, |menu_bar, cx| menu_bar.set_menus(menus, cx));
     }
 
     /// Changes the order of the tree.
@@ -261,7 +264,7 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         self.change_settings(|settings| settings.always_on_top = !settings.always_on_top, cx);
-        always_on_top::set(window, self.settings.always_on_top);
+        native_window::set_always_on_top(window, self.settings.always_on_top);
     }
 
     /// Reads everything shown again.
@@ -269,38 +272,87 @@ impl MainWindow {
         self.browser.update(cx, |browser, cx| browser.refresh(window, cx));
     }
 
-    /// The tabs and the one that is open.
-    fn render_pages(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let pages = self.pages();
+    /// The tabs, and the page of the open one with its two frames.
+    fn render_pages(
+        &self,
+        look: Look,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let current = self.current_page();
-        v_flex()
+        let content = match current {
+            Page::Properties => self.properties.clone().into_any_element(),
+            Page::Attributes => self.attributes.clone().into_any_element(),
+            Page::Dates => self.dates.clone().into_any_element(),
+        };
+        let header = self.properties.update(cx, |tab, cx| tab.render_header(window, cx));
+        let page = v_flex()
             .size_full()
-            .child(
-                TabBar::new("pages")
-                    .underline()
-                    .px_4()
-                    .pt_1()
-                    .selected_index(pages.iter().position(|page| *page == current).unwrap_or(0))
-                    .children(pages.iter().map(|page| Tab::new().label(page.label())))
-                    .on_click(cx.listener(|this, ix: &usize, _, cx| {
-                        this.open_page(Page::ALL[*ix], cx);
-                    })),
-            )
-            .child(div().flex_1().min_h_0().map(|this| match current {
-                Page::Properties => this.child(self.properties.clone()),
-                Page::Attributes => this.child(self.attributes.clone()),
-                Page::Dates => this.child(self.dates.clone()),
-            }))
+            .p_3()
+            .gap_3()
+            .bg(look.face)
+            .rounded(look::RADIUS)
+            .rounded_tl(px(0.))
+            .shadow(look.raised())
+            .child(header)
+            .child(look.etched().flex_1().min_h_0().child(content));
+        // The tabs come last, because the selected one covers the edge of the page.
+        div()
+            .relative()
+            .size_full()
+            .pt(TAB_HEIGHT - TAB_OVERLAP)
+            .child(page)
+            .child(self.render_tabs(current, look, cx))
+    }
+
+    /// The row of tabs.
+    fn render_tabs(&self, current: Page, look: Look, cx: &Context<Self>) -> impl IntoElement {
+        let pages = self.pages();
+        let tab = |ix: usize, page: Page| {
+            let is_current = page == current;
+            Tab::new(("page", ix))
+                .accessibility_label(page.label())
+                .selected(is_current)
+                .set_position(ix + 1, pages.len())
+                .bg(look.face)
+                .rounded_t(px(4.))
+                .shadow(look.raised_tab())
+                .focus_visible(|style| style.shadow(look.focused(look.raised_tab())))
+                .child(page.label())
+                .on_click(cx.listener(move |this, _, _, cx| this.open_page(page, cx)))
+                .map(|this| {
+                    if is_current {
+                        this.h(TAB_HEIGHT)
+                            .px(px(17.))
+                            .mx(-TAB_OVERLAP)
+                            .font_weight(FontWeight::BOLD)
+                    } else {
+                        this.h(TAB_HEIGHT - 2. * TAB_OVERLAP).mt(TAB_OVERLAP).px(px(14.))
+                    }
+                })
+        };
+        Tabs::new("pages")
+            .absolute()
+            .top_0()
+            .left(TAB_OVERLAP)
+            .flex()
+            .items_start()
+            .children(pages.iter().enumerate().map(|(ix, page)| tab(ix, *page)))
     }
 }
 
 impl Render for MainWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let window = cx.weak_entity();
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let look = Look::new(window, cx);
+        let this = cx.weak_entity();
+        let tree_focus = self.browser.read(cx).tree_focus(cx);
+        let is_tree_interrupted = self.menu_bar.read(cx).has_interrupted(&tree_focus);
+        self.browser.update(cx, |browser, _| browser.set_interrupted(is_tree_interrupted));
         v_flex()
             .size_full()
-            .bg(cx.theme().background)
-            .text_color(cx.theme().foreground)
+            .bg(look.face)
+            .text_color(look.ink)
+            .text_size(look::TEXT_SIZE)
             .on_action(|_: &Exit, window, _| window.remove_window())
             .on_action(|_: &OpenHelp, _, cx| cx.open_url(links::HELP))
             .on_action(|_: &OpenGitHub, _, cx| cx.open_url(links::GITHUB))
@@ -317,6 +369,9 @@ impl Render for MainWindow {
             .on_action(cx.listener(Self::on_toggle_icon))
             .on_action(cx.listener(Self::on_toggle_folder_sizes))
             .on_action(cx.listener(Self::on_toggle_always_on_top))
+            .on_action(cx.listener(|this, _: &ToggleMenuBar, window, cx| {
+                this.menu_bar.update(cx, |menu_bar, cx| menu_bar.toggle(window, cx));
+            }))
             .on_action(|_: &ShowAbout, window, cx| about_dialog::open(window, cx))
             .on_action(cx.listener(|this, _: &ShowProperties, _, cx| {
                 this.open_page(Page::Properties, cx);
@@ -327,22 +382,13 @@ impl Render for MainWindow {
             .on_action(cx.listener(|this, _: &ShowDates, _, cx| {
                 this.open_page(Page::Dates, cx);
             }))
+            .child(self.menu_bar.clone())
             .child(
-                h_flex()
-                    .flex_none()
-                    .h_9()
-                    .px_2()
-                    .border_b_1()
-                    .border_color(cx.theme().border)
-                    .child(self.menu_bar.clone()),
-            )
-            .child(
-                div().flex_1().min_h_0().child(
+                div().flex_1().min_h_0().pt_1().pb_2().child(
                     h_resizable("panels")
                         .on_resize(move |panels, _, cx| {
                             if let Some(width) = panels.read(cx).sizes().first().copied() {
-                                window
-                                    .update(cx, |this, _| this.settings.panel_width = width.into())
+                                this.update(cx, |this, _| this.settings.panel_width = width.into())
                                     .ok();
                             }
                         })
@@ -351,12 +397,38 @@ impl Render for MainWindow {
                                 .size(px(self.settings.panel_width))
                                 .size_range(PANEL_WIDTHS.0..PANEL_WIDTHS.1)
                                 .fixed()
-                                .child(self.browser.clone()),
+                                .child(
+                                    div()
+                                        .size_full()
+                                        .pl(GAP)
+                                        .pr(GAP / 2.)
+                                        .child(self.browser.clone()),
+                                ),
                         )
-                        .child(resizable_panel().child(self.render_pages(cx))),
+                        .child(
+                            resizable_panel().child(
+                                div()
+                                    .size_full()
+                                    .pl(GAP / 2.)
+                                    .pr(GAP)
+                                    .child(self.render_pages(look, window, cx)),
+                            ),
+                        ),
                 ),
             )
-            .child(StatusBar::new().left(div().id("status").truncate().child(self.status(cx))))
+            .child(
+                div().flex_none().px(GAP).pb_2().child(
+                    div()
+                        .id("status")
+                        .h_6()
+                        .line_height(px(23.))
+                        .px(px(9.))
+                        .rounded(look::RADIUS)
+                        .shadow(look.status())
+                        .truncate()
+                        .child(self.status(cx)),
+                ),
+            )
     }
 }
 

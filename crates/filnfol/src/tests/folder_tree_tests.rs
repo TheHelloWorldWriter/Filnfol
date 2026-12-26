@@ -43,6 +43,22 @@ fn rows_follow_folders() {
     assert_eq!(ids(&sample().rows()), ["C:\\a", "C:\\a\\b", "C:\\a\\c.txt", "C:\\z.txt"]);
 }
 
+/// The lines of a level go on as long as a row of that level follows.
+#[test]
+fn lines_end_at_the_last_row_of_a_level() {
+    let mut tree = sample();
+    assert_eq!(tree.followed_levels(&"C:\\a".into()), [true]);
+    assert_eq!(tree.followed_levels(&"C:\\a\\b".into()), [true, true]);
+    assert_eq!(tree.followed_levels(&"C:\\a\\c.txt".into()), [true, false]);
+    assert_eq!(tree.followed_levels(&"C:\\z.txt".into()), [false]);
+
+    read(&mut tree, "C:\\a\\b", &[]);
+    tree.set_open(&"C:\\a\\b".into(), true);
+    let rows = ids(&tree.rows());
+    let note = rows.iter().find(|id| id.ends_with(NOTE_SUFFIX)).expect("no row says why");
+    assert_eq!(tree.followed_levels(&NodeId::from(note.clone())), [true, true, false]);
+}
+
 /// Reading a folder again keeps what is open inside it.
 #[test]
 fn reading_again_keeps_open_folders() {

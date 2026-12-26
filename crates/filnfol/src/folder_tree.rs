@@ -12,6 +12,9 @@ use crate::strings::browser as text;
 /// Identifies a folder or file in the tree. Made from its path.
 pub type NodeId = SharedString;
 
+/// Marks the row that says why a folder has no items. No path can end like this.
+const NOTE_SUFFIX: &str = "?note";
+
 /// What is known about the contents of a folder.
 enum Contents {
     /// Never read.
@@ -147,6 +150,24 @@ impl FolderTree {
         false
     }
 
+    /// For each level down to the row `id`, whether another row of that level follows below.
+    pub fn followed_levels(&self, id: &NodeId) -> Vec<bool> {
+        // A note is the only row in its folder.
+        let (mut current, mut levels) = match id.strip_suffix(NOTE_SUFFIX) {
+            Some(folder) if !self.nodes.contains_key(id) => {
+                (NodeId::from(folder.to_owned()), vec![false])
+            }
+            _ => (id.clone(), Vec::new()),
+        };
+        while let Some(parent) = self.nodes.get(&current).and_then(|node| node.parent.clone()) {
+            let last = self.nodes.get(&parent).and_then(|node| node.children.last());
+            levels.push(last != Some(&current));
+            current = parent;
+        }
+        levels.reverse();
+        levels
+    }
+
     /// The node at `path` or, if that is gone, the closest folder around it. `None` is the drive.
     pub fn nearest(&self, path: &Path) -> Option<NodeId> {
         path.ancestors()
@@ -268,7 +289,7 @@ impl FolderTree {
             return Vec::new();
         };
         if let Some(note) = node.note() {
-            return vec![TreeItem::new(format!("{folder}?note"), note).disabled(true)];
+            return vec![TreeItem::new(format!("{folder}{NOTE_SUFFIX}"), note).disabled(true)];
         }
         node.children
             .iter()

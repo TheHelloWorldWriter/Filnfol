@@ -1,5 +1,7 @@
 //! Tests of the `drive_picker` module.
 
+use filnfol_core::drives::DriveKind;
+
 use super::*;
 
 /// A drive is named by its letter, then by its kind or label.

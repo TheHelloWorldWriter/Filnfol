@@ -3,15 +3,14 @@
 use std::path::PathBuf;
 
 use filnfol_core::attributes::{self, Attributes};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::{Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
     AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 use crate::errors;
+use crate::look::Look;
 use crate::properties_tab::notice;
 use crate::strings::attributes as text;
 
@@ -21,8 +20,8 @@ type Field = fn(&mut Attributes) -> &mut bool;
 /// The attributes that can be changed, in display order.
 const CHANGEABLE: [(&str, Field); 4] = [
     (text::ARCHIVE, |attributes| &mut attributes.archive),
-    (text::HIDDEN, |attributes| &mut attributes.hidden),
     (text::READ_ONLY, |attributes| &mut attributes.readonly),
+    (text::HIDDEN, |attributes| &mut attributes.hidden),
     (text::SYSTEM, |attributes| &mut attributes.system),
 ];
 
@@ -130,35 +129,36 @@ impl AttributesTab {
 }
 
 impl Render for AttributesTab {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let is_known = self.saved.is_some();
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let look = Look::new(window, cx);
+        let is_disabled = self.saved.is_none() || self.is_writing;
         let boxes = CHANGEABLE.map(|(name, field)| {
             let is_checked = *field(&mut self.edited);
-            Checkbox::new(name)
-                .label(name)
-                .checked(is_checked)
-                .disabled(!is_known || self.is_writing)
-                .on_change(cx.listener(move |this, checked, _, cx| {
-                    *field(&mut this.edited) = *checked;
-                    cx.notify();
-                }))
+            look.checkbox(name, is_checked, is_disabled).w(px(150.)).on_change({
+                let this = cx.weak_entity();
+                move |_, _, _, cx| {
+                    this.update(cx, |this, cx| {
+                        *field(&mut this.edited) = !is_checked;
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            })
         });
-        let directory = Checkbox::new(text::DIRECTORY)
-            .label(text::DIRECTORY)
-            .checked(self.edited.directory)
-            .disabled(true);
+        let directory = look.checkbox(text::DIRECTORY, self.edited.directory, true);
 
         div().id("attributes").size_full().overflow_y_scroll().child(
             v_flex()
-                .p_4()
-                .gap_4()
-                .child(v_flex().gap_3().children(boxes).child(directory))
+                .min_h_full()
+                .py_3()
+                .px_4()
+                .gap_3()
+                .child(h_flex().flex_wrap().w(px(300.)).gap_y_3().children(boxes).child(directory))
                 .children(self.error.clone().map(|error| notice(error, cx)))
+                .child(div().flex_1())
                 .child(
-                    h_flex().child(
-                        Button::new("apply")
-                            .primary()
-                            .label(text::APPLY)
+                    h_flex().justify_end().child(
+                        look.button("apply", text::APPLY)
                             .disabled(!self.has_changes() || self.is_writing)
                             .on_click(cx.listener(|this, _, _, cx| this.apply(cx))),
                     ),

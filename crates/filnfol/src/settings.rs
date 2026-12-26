@@ -46,10 +46,10 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            window_width: 820.,
-            window_height: 540.,
+            window_width: 832.,
+            window_height: 536.,
             is_maximized: false,
-            panel_width: 300.,
+            panel_width: 286.,
             sort_by: SortKey::Name,
             sort_descending: false,
             show_icon: true,

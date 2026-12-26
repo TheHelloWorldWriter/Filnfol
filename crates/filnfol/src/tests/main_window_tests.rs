@@ -5,6 +5,7 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use filnfol_core::attributes::{self, Attributes};
+use filnfol_core::listing::SortKey;
 use filnfol_core::times;
 use gpui_kit::base::Root;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -144,6 +145,11 @@ impl<'a> Fixture<'a> {
     /// Clicks a control by its id.
     fn click_control(&mut self, id: &'static str) {
         self.act(|window, cx| window.click(id, cx));
+    }
+
+    /// Whether the control with this id is there.
+    fn has_control(&mut self, id: &'static str) -> bool {
+        self.act(|window, _| window.try_find(id).is_some())
     }
 
     /// Whether the row of an item is there.
@@ -394,7 +400,7 @@ fn f1_opens_the_help(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_window_reacts_after_a_dialog_from_a_menu(cx: &mut TestAppContext) {
     let mut test = Fixture::new(cx);
-    test.act(|window, cx| window.within("app-menu-bar").within(2usize).click("menu", cx));
+    test.act(|window, cx| window.click(("menu", 2usize), cx));
     test.finish_animation();
     test.press(&["down", "down", "down", "enter"]);
     test.finish_animation();
@@ -402,6 +408,39 @@ fn the_window_reacts_after_a_dialog_from_a_menu(cx: &mut TestAppContext) {
     assert!(test.dialog().is_none());
     test.click("zeta.txt");
     test.assert_selected("zeta.txt");
+}
+
+/// F10 opens the menus, the arrow keys reach a submenu, and Escape goes back one step at a time.
+#[gpui_kit::test]
+fn keys_operate_the_menus(cx: &mut TestAppContext) {
+    let mut test = Fixture::new(cx);
+    test.click("docs");
+    test.press(&["f10"]);
+    assert!(test.has_control("popup-menu"));
+    // View, then past Drive Properties and Refresh to Sort By.
+    test.press(&["right", "down", "down", "right"]);
+    assert!(test.has_control("submenu"));
+    test.press(&["escape"]);
+    assert!(!test.has_control("submenu") && test.has_control("popup-menu"));
+    test.press(&["right", "down", "enter"]);
+    assert!(!test.has_control("popup-menu"));
+    assert_eq!(test.update(|view, _, _| view.settings.sort_by), SortKey::Type);
+
+    // The tree has the focus again.
+    test.press(&["f10", "escape", "down"]);
+    test.assert_selected("empty");
+}
+
+/// A click next to an open menu closes it and does nothing else.
+#[gpui_kit::test]
+fn a_click_next_to_a_menu_closes_it(cx: &mut TestAppContext) {
+    let mut test = Fixture::new(cx);
+    test.click("docs");
+    test.act(|window, cx| window.click(("menu", 0usize), cx));
+    assert!(test.has_control("popup-menu"));
+    test.click("zeta.txt");
+    assert!(!test.has_control("popup-menu"));
+    test.assert_selected("docs");
 }
 
 /// Down stops at the last item even if a note follows it, and starts at the first item.

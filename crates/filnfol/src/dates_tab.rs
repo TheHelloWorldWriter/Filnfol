@@ -5,16 +5,16 @@ use std::path::PathBuf;
 
 use filnfol_core::format;
 use filnfol_core::times::{self, ItemTimes, TimeKind};
-use gpui_kit::component::button::Button;
 use gpui_kit::component::label::Label;
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
     AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, rems,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 use crate::date_dialog;
 use crate::errors;
+use crate::look::{self, Look};
 use crate::properties_tab::notice;
 use crate::strings::{self, dates};
 
@@ -81,34 +81,42 @@ impl DatesTab {
 }
 
 impl Render for DatesTab {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let look = Look::new(window, cx);
         let rows = self.times.map(|times| {
             KINDS.map(|kind| {
                 let value = times
                     .get(kind)
                     .and_then(format::date_time)
                     .unwrap_or_else(|| dates::NOT_RECORDED.to_owned());
-                h_flex()
-                    .gap_3()
-                    .child(div().flex_none().w(rems(5.)).text_sm().child(strings::date_kind(kind)))
-                    .child(div().flex_1().min_w_0().child(
-                        Label::new(value).id(strings::date_kind(kind)).selectable(true).text_sm(),
-                    ))
-                    .child(
-                        Button::new(("change", kind as usize))
-                            .outline()
-                            .small()
-                            .label(dates::OPEN_DIALOG)
-                            .accessibility_label(strings::change_date_button(kind))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.change(kind, window, cx);
-                            })),
-                    )
+                let name = strings::date_kind(kind);
+                let field = div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_7()
+                    .line_height(px(27.))
+                    .px(px(10.))
+                    .bg(look.field)
+                    .rounded(look::RADIUS)
+                    .shadow(look.pressed())
+                    .truncate()
+                    .child(Label::new(value).id(name).line_height(px(27.)).selectable(true));
+                let button = look
+                    .button(("change", kind as usize), dates::OPEN_DIALOG)
+                    .accessibility_label(strings::change_date_button(kind))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.change(kind, window, cx);
+                    }));
+                v_flex()
+                    .gap_1()
+                    .child(div().text_color(look.dim).child(name))
+                    .child(h_flex().gap(px(10.)).child(field).child(button))
             })
         });
         div().id("dates").size_full().overflow_y_scroll().child(
             v_flex()
-                .p_4()
+                .py_3()
+                .px_4()
                 .gap_3()
                 .children(rows.into_iter().flatten())
                 .children(self.error.clone().map(|error| notice(error, cx))),
