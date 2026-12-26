@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Back of the folder -->
+  <path fill="#c98a12" d="M5 5h7.2c.8 0 1.5.3 2 .9L15.900 8H27a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>
+  <!-- A sheet of paper in it -->
+  <path fill="#ffffff" d="M9 9.500h14a1 1 0 0 1 1 1V22H8V10.500a1 1 0 0 1 1-1z"/>
+  <path fill="#8fa3b8" d="M11 11.800h10v1.600H11z"/>
+  <!-- Front of the folder -->
+  <path fill="#f7bf3c" d="M5 15h22a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/>
+  <!-- A small tree: a folder and the two items in it -->
+  <path fill="none" stroke="#7a4f00" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" d="M10.500 18v5.500h4M10.500 20h4"/>
+  <path fill="none" stroke="#7a4f00" stroke-width="1.600" stroke-linecap="round" d="M17.500 20h5M17.500 23.500h5"/>
+</svg>

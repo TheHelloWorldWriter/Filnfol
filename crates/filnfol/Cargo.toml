@@ -1,0 +1,33 @@
+[package]
+name = "filnfol"
+description = "Browse a drive and inspect its files and folders."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+# Lets a script operate a debug build, to check it in a real window.
+driver = ["gpui-kit/driver"]
+
+[dependencies]
+filnfol-core.workspace = true
+gpui-kit.workspace = true
+image.workspace = true
+jiff.workspace = true
+raw-window-handle.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+windows = { workspace = true, features = ["Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+[build-dependencies]
+winresource.workspace = true
