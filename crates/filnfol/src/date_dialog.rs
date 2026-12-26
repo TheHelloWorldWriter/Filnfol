@@ -5,8 +5,8 @@ use std::time::SystemTime;
 
 use filnfol_core::format;
 use filnfol_core::times::{self, TimeKind};
+use gpui_kit::base::{HourCycle, TimeField, TimeFieldState, TimePrecision, TimeSegment};
 use gpui_kit::component::calendar::{Calendar, CalendarState, Date};
-use gpui_kit::component::time_field::{HourCycle, TimeField, TimeFieldState, TimePrecision};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, IntoElement,
@@ -56,7 +56,7 @@ pub fn open(
     cx: &mut Context<DatesTab>,
 ) {
     let title = strings::change_date_title(kind).into();
-    dialog_window::open(title, size(px(494.), px(410.)), window, cx, move |window, cx| {
+    dialog_window::open(title, size(px(494.), px(354.)), window, cx, move |window, cx| {
         let editor = cx.new(|cx| DateEditor::new(path, kind, current, tab, window, cx));
         let focus = editor.read(cx).time.focus_handle(cx);
         focus.focus(window, cx);
@@ -170,6 +170,33 @@ impl DateEditor {
     }
 }
 
+impl DateEditor {
+    /// The field with the time.
+    fn render_time(&self, look: Look, window: &Window, cx: &App) -> impl IntoElement + use<> {
+        let is_focused =
+            self.time.focus_handle(cx).is_focused(window) && window.last_input_was_keyboard();
+        let edges = if is_focused { look.focused(look.sunken()) } else { look.sunken() };
+        TimeField::new("time", &self.time)
+            .flex()
+            .items_center()
+            .h(look::BUTTON_HEIGHT)
+            .px(px(7.))
+            .bg(look.well)
+            .rounded(look::RADIUS)
+            .shadow(edges)
+            .render_segment(move |segment, state, _, _| {
+                let segment = segment.px_0p5().rounded(px(2.));
+                let segment =
+                    if state.segment() == TimeSegment::Period { segment.ml_1() } else { segment };
+                if state.is_selected() {
+                    segment.bg(look.selection).text_color(look.selection_ink).into_any_element()
+                } else {
+                    segment.into_any_element()
+                }
+            })
+    }
+}
+
 impl Render for DateEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let look = Look::new(window, cx);
@@ -178,52 +205,53 @@ impl Render for DateEditor {
             this.update(cx, |this, cx| this.apply(window, cx)).ok();
         };
         let on_click = accept.clone();
-        dialog_window::frame(&self.focus, accept, look)
-            .child(
-                h_flex()
-                    .flex_1()
-                    .items_start()
-                    .gap_4()
-                    .child(
-                        Calendar::new(&self.date)
-                            .first_day_of_week(format::first_day_of_week())
-                            .flex_none()
-                            .bg(look.well)
-                            .rounded(look::RADIUS),
-                    )
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .gap_3()
-                            .child(
-                                v_flex()
-                                    .gap_1()
-                                    .child(div().text_color(look.dim).child(dates::TIME))
-                                    .child(TimeField::new(&self.time).bg(look.well)),
-                            )
-                            .child(look.button("now", dates::SET_TO_NOW).on_click(
-                                cx.listener(|this, _, window, cx| this.fill_in_now(window, cx)),
-                            ))
-                            .children(self.error.clone().map(|error| notice(error, cx))),
-                    ),
-            )
-            .child(
-                h_flex()
-                    .justify_end()
-                    .gap_2()
-                    .child(
-                        look.button("change", dates::CHANGE)
-                            .min_w_20()
-                            .disabled(self.is_writing)
-                            .on_click(move |_, window, cx| on_click(window, cx)),
-                    )
-                    .child(
-                        look.button("cancel", dates::CANCEL)
-                            .min_w_20()
-                            .on_click(|_, window, _| window.remove_window()),
-                    ),
-            )
+        dialog_window::frame(&self.focus, accept, look).child(
+            h_flex()
+                .flex_1()
+                .items_start()
+                .gap_4()
+                .child(
+                    Calendar::new(&self.date)
+                        .first_day_of_week(format::first_day_of_week())
+                        .flex_none()
+                        .bg(look.well)
+                        .rounded(look::RADIUS),
+                )
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .h_full()
+                        .min_w_0()
+                        .gap_3()
+                        .child(
+                            v_flex()
+                                .gap_1()
+                                .child(div().text_color(look.dim).child(dates::TIME))
+                                .child(self.render_time(look, window, cx)),
+                        )
+                        .child(look.button("now", dates::SET_TO_NOW).on_click(
+                            cx.listener(|this, _, window, cx| this.fill_in_now(window, cx)),
+                        ))
+                        .children(self.error.clone().map(|error| notice(error, cx)))
+                        .child(div().flex_1())
+                        .child(
+                            h_flex()
+                                .justify_end()
+                                .gap_2()
+                                .child(
+                                    look.button("change", dates::CHANGE)
+                                        .min_w_20()
+                                        .disabled(self.is_writing)
+                                        .on_click(move |_, window, cx| on_click(window, cx)),
+                                )
+                                .child(
+                                    look.button("cancel", dates::CANCEL)
+                                        .min_w_20()
+                                        .on_click(|_, window, _| window.remove_window()),
+                                ),
+                        ),
+                ),
+        )
     }
 }
 

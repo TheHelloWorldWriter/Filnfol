@@ -15,7 +15,7 @@ pub const TEXT_SIZE: Pixels = px(13.);
 pub const RADIUS: Pixels = px(3.);
 
 /// Height of a button.
-const BUTTON_HEIGHT: Pixels = px(28.);
+pub const BUTTON_HEIGHT: Pixels = px(28.);
 
 /// The colors of one mode, as `0xRRGGBB`.
 struct Palette {
