@@ -6,7 +6,12 @@
 //!
 //! All functions may block, so call them off the UI thread.
 
+pub mod attributes;
+pub mod details;
 pub mod drives;
+pub mod folder_size;
+pub mod format;
+pub mod icons;
 pub mod listing;
 pub mod times;
 
