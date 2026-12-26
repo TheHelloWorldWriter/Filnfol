@@ -46,7 +46,6 @@ fn main() {
         gpui_kit::init(cx);
         actions::bind_keys(cx);
         browser::bind_keys(cx);
-        dialog_window::bind_keys(cx);
         Theme::sync_system_appearance(None, cx);
 
         let window_size = size(

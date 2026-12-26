@@ -39,7 +39,6 @@ impl<'a> Fixture<'a> {
             gpui_kit::init(cx);
             actions::bind_keys(cx);
             crate::browser::bind_keys(cx);
-            crate::dialog_window::bind_keys(cx);
         });
         let mut view = None;
         let window = cx.open_window(gpui_kit::size(px(820.), px(540.)), |window, cx| {

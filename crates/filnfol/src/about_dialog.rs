@@ -19,11 +19,17 @@ struct AboutDialog {
 
 /// Opens the dialog.
 pub fn open(parent: &Window, cx: &mut App) {
-    dialog_window::open("About Filnfol", size(px(400.), px(180.)), parent, cx, |window, cx| {
-        let focus = cx.focus_handle();
-        focus.focus(window, cx);
-        cx.new(|_| AboutDialog { focus })
-    });
+    dialog_window::open(
+        "About Filnfol".into(),
+        size(px(414.), px(218.)),
+        parent,
+        cx,
+        |window, cx| {
+            let focus = cx.focus_handle();
+            focus.focus(window, cx);
+            cx.new(|_| AboutDialog { focus })
+        },
+    );
 }
 
 impl Render for AboutDialog {

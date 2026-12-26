@@ -56,7 +56,7 @@ pub fn open(
     window: &mut Window,
     cx: &mut Context<DatesTab>,
 ) {
-    dialog_window::open(title, size(px(480.), px(372.)), window, cx, move |window, cx| {
+    dialog_window::open(title, size(px(494.), px(410.)), window, cx, move |window, cx| {
         let editor = cx.new(|cx| DateEditor::new(path, kind, current, tab, window, cx));
         let focus = editor.read(cx).time.focus_handle(cx);
         focus.focus(window, cx);
