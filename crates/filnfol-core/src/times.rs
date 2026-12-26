@@ -1,7 +1,5 @@
 //! The dates of files and folders, and their conversion to local time.
 
-use std::error::Error;
-use std::fmt;
 use std::fs::{self, FileTimes, Metadata};
 use std::io;
 use std::os::windows::fs::{FileTimesExt, MetadataExt};
@@ -59,7 +57,7 @@ impl From<&Metadata> for ItemTimes {
     }
 }
 
-/// Why a local time cannot be used. The message is fit to show to a user.
+/// Why a local time cannot be used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LocalTimeError {
     /// The clocks skipped this time when daylight saving time began.
@@ -67,17 +65,6 @@ pub enum LocalTimeError {
     /// The date is outside the range that Windows can store.
     OutOfRange,
 }
-
-impl fmt::Display for LocalTimeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Skipped => "This time does not exist, because the clocks skipped it on that day.",
-            Self::OutOfRange => "Windows cannot store this date.",
-        })
-    }
-}
-
-impl Error for LocalTimeError {}
 
 /// Reads the dates of a file or folder.
 pub fn read(path: &Path) -> io::Result<ItemTimes> {

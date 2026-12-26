@@ -22,6 +22,7 @@ use crate::drive_picker::DriveChoice;
 use crate::errors;
 use crate::folder_tree::{FolderTree, NodeId};
 use crate::selection::Selection;
+use crate::strings;
 
 /// How long a folder may take to read before the tree says that it is loading.
 const SLOW_READ: Duration = Duration::from_millis(200);
@@ -588,7 +589,7 @@ impl Render for Browser {
                 div().p_2().child(
                     Select::new(&self.picker)
                         .id("drives")
-                        .accessibility_label("Drive")
+                        .accessibility_label(strings::browser::DRIVE_PICKER)
                         .placeholder(SharedString::from(format!("{}:", self.drive)))
                         .w_full(),
                 ),

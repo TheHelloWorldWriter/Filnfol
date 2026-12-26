@@ -11,6 +11,7 @@ use gpui_kit::{
 use crate::dialog_window;
 use crate::links;
 use crate::main_window::APP_ICON;
+use crate::strings::{self, about};
 
 /// The contents of the dialog.
 struct AboutDialog {
@@ -21,7 +22,7 @@ struct AboutDialog {
 /// Opens the dialog.
 pub fn open(parent: &Window, cx: &mut App) {
     dialog_window::open(
-        "About Filnfol".into(),
+        strings::ABOUT.into(),
         size(px(414.), px(218.)),
         parent,
         cx,
@@ -48,20 +49,15 @@ impl Render for AboutDialog {
                             .min_w_0()
                             .gap_1()
                             .text_sm()
-                            .child(
-                                div()
-                                    .text_base()
-                                    .font_semibold()
-                                    .child(concat!("Filnfol ", env!("CARGO_PKG_VERSION"))),
-                            )
-                            .child("Browse a drive and inspect its files and folders.")
+                            .child(div().text_base().font_semibold().child(about::NAME_AND_VERSION))
+                            .child(about::DESCRIPTION)
                             .child(
                                 div()
                                     .text_color(cx.theme().muted_foreground)
-                                    .child("© 1997-2026 The Hello World Writer"),
+                                    .child(about::COPYRIGHT),
                             )
                             .child(
-                                Link::new("github").href(links::GITHUB).child("Filnfol on GitHub"),
+                                Link::new("github").href(links::GITHUB).child(strings::ON_GITHUB),
                             ),
                     ),
             )
@@ -69,7 +65,7 @@ impl Render for AboutDialog {
                 h_flex().justify_end().child(
                     Button::new("ok")
                         .primary()
-                        .label("OK")
+                        .label(about::OK)
                         .min_w_20()
                         .on_click(|_, window, _| window.remove_window()),
                 ),

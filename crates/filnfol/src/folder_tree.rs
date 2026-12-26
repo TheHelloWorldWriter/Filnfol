@@ -7,6 +7,8 @@ use filnfol_core::listing::Entry;
 use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
 
+use crate::strings::browser as text;
+
 /// Identifies a folder or file in the tree. Made from its path.
 pub type NodeId = SharedString;
 
@@ -62,9 +64,9 @@ impl Node {
             return None;
         }
         match &self.contents {
-            _ if self.pending_read.is_some() && self.is_slow => Some("Loading…".into()),
+            _ if self.pending_read.is_some() && self.is_slow => Some(text::LOADING.into()),
             Contents::Unknown => None,
-            Contents::Listed => Some("Empty".into()),
+            Contents::Listed => Some(text::EMPTY.into()),
             Contents::Failed(reason) => Some(reason.clone()),
         }
     }

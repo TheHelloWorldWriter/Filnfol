@@ -16,18 +16,10 @@ use gpui_kit::{
 use crate::date_dialog;
 use crate::errors;
 use crate::properties_tab::notice;
+use crate::strings::{self, dates};
 
 /// The three dates, in display order.
 const KINDS: [TimeKind; 3] = [TimeKind::Created, TimeKind::Modified, TimeKind::Accessed];
-
-/// The label of a date.
-fn label(kind: TimeKind) -> &'static str {
-    match kind {
-        TimeKind::Created => "Created",
-        TimeKind::Modified => "Modified",
-        TimeKind::Accessed => "Accessed",
-    }
-}
 
 /// The Dates tab.
 pub struct DatesTab {
@@ -83,8 +75,7 @@ impl DatesTab {
     /// Opens the dialog that changes one of the dates.
     fn change(&mut self, kind: TimeKind, window: &mut Window, cx: &mut Context<Self>) {
         if let (Some(path), Some(times)) = (self.path.clone(), self.times) {
-            let title = format!("Change {} date", label(kind).to_lowercase());
-            date_dialog::open(title, path, kind, times.get(kind), cx.weak_entity(), window, cx);
+            date_dialog::open(path, kind, times.get(kind), cx.weak_entity(), window, cx);
         }
     }
 }
@@ -96,22 +87,19 @@ impl Render for DatesTab {
                 let value = times
                     .get(kind)
                     .and_then(format::date_time)
-                    .unwrap_or_else(|| "Not recorded".to_owned());
+                    .unwrap_or_else(|| dates::NOT_RECORDED.to_owned());
                 h_flex()
                     .gap_3()
-                    .child(div().flex_none().w(rems(5.)).text_sm().child(label(kind)))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(Label::new(value).id(label(kind)).selectable(true).text_sm()),
-                    )
+                    .child(div().flex_none().w(rems(5.)).text_sm().child(strings::date_kind(kind)))
+                    .child(div().flex_1().min_w_0().child(
+                        Label::new(value).id(strings::date_kind(kind)).selectable(true).text_sm(),
+                    ))
                     .child(
                         Button::new(("change", kind as usize))
                             .outline()
                             .small()
-                            .label("Change…")
-                            .accessibility_label(format!("Change {}…", label(kind)))
+                            .label(dates::OPEN_DIALOG)
+                            .accessibility_label(strings::change_date_button(kind))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.change(kind, window, cx);
                             })),

@@ -28,6 +28,7 @@ use crate::links;
 use crate::properties_tab::PropertiesTab;
 use crate::selection::Selection;
 use crate::settings::Settings;
+use crate::strings::tabs;
 
 /// Narrowest and widest panel with the tree.
 const PANEL_WIDTHS: (Pixels, Pixels) = (px(180.), px(600.));
@@ -56,9 +57,9 @@ impl Page {
     /// The label of the tab.
     fn label(self) -> &'static str {
         match self {
-            Self::Properties => "Properties",
-            Self::Attributes => "Attributes",
-            Self::Dates => "Dates",
+            Self::Properties => tabs::PROPERTIES,
+            Self::Attributes => tabs::ATTRIBUTES,
+            Self::Dates => tabs::DATES,
         }
     }
 }

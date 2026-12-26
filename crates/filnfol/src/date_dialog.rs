@@ -20,6 +20,7 @@ use crate::dates_tab::DatesTab;
 use crate::dialog_window;
 use crate::errors;
 use crate::properties_tab::notice;
+use crate::strings::{self, dates};
 
 /// Years offered by the calendar: those that every Windows file system can hold, with some room.
 const YEARS: (i32, i32) = (1980, 2108);
@@ -48,7 +49,6 @@ struct DateEditor {
 
 /// Opens the dialog. Starts with `current`, or with the present time if there is none.
 pub fn open(
-    title: String,
     path: PathBuf,
     kind: TimeKind,
     current: Option<SystemTime>,
@@ -56,6 +56,7 @@ pub fn open(
     window: &mut Window,
     cx: &mut Context<DatesTab>,
 ) {
+    let title = strings::change_date_title(kind).into();
     dialog_window::open(title, size(px(494.), px(410.)), window, cx, move |window, cx| {
         let editor = cx.new(|cx| DateEditor::new(path, kind, current, tab, window, cx));
         let focus = editor.read(cx).time.focus_handle(cx);
@@ -131,11 +132,11 @@ impl DateEditor {
         let time = match value.map(times::from_local) {
             Some(Ok(time)) => time,
             Some(Err(error)) => {
-                self.fail(error.to_string().into(), cx);
+                self.fail(strings::local_time_error(error).into(), cx);
                 return;
             }
             None => {
-                self.fail("Choose a date.".into(), cx);
+                self.fail(dates::NO_DATE.into(), cx);
                 return;
             }
         };
@@ -196,10 +197,10 @@ impl Render for DateEditor {
                             .child(
                                 v_flex()
                                     .gap_1()
-                                    .child(Label::new("Time").text_sm())
+                                    .child(Label::new(dates::TIME).text_sm())
                                     .child(TimeField::new(&self.time)),
                             )
-                            .child(Button::new("now").outline().label("Set to Now").on_click(
+                            .child(Button::new("now").outline().label(dates::SET_TO_NOW).on_click(
                                 cx.listener(|this, _, window, cx| this.fill_in_now(window, cx)),
                             ))
                             .children(self.error.clone().map(|error| notice(error, cx))),
@@ -212,7 +213,7 @@ impl Render for DateEditor {
                     .child(
                         Button::new("change")
                             .primary()
-                            .label("Change")
+                            .label(dates::CHANGE)
                             .min_w_20()
                             .disabled(self.is_writing)
                             .on_click(move |_, window, cx| on_click(window, cx)),
@@ -220,7 +221,7 @@ impl Render for DateEditor {
                     .child(
                         Button::new("cancel")
                             .outline()
-                            .label("Cancel")
+                            .label(dates::CANCEL)
                             .min_w_20()
                             .on_click(|_, window, _| window.remove_window()),
                     ),

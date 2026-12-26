@@ -8,6 +8,8 @@ use gpui_kit::{
     AnyElement, App, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div,
 };
 
+use crate::strings;
+
 /// A drive in the picker.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DriveChoice {
@@ -38,7 +40,9 @@ impl DriveChoice {
         let letter = self.letter;
         match &self.summary {
             Some(DriveSummary { label: Some(label), .. }) => format!("{label} ({letter}:)").into(),
-            Some(DriveSummary { kind, .. }) => format!("{} ({letter}:)", kind_name(*kind)).into(),
+            Some(DriveSummary { kind, .. }) => {
+                format!("{} ({letter}:)", strings::drive_kind(*kind)).into()
+            }
             None => format!("{letter}:").into(),
         }
     }
@@ -48,7 +52,7 @@ impl DriveChoice {
         self.summary
             .as_ref()
             .filter(|summary| summary.label.is_some())
-            .map(|summary| kind_name(summary.kind))
+            .map(|summary| strings::drive_kind(summary.kind))
     }
 
     /// The icon and name on one line.
@@ -80,18 +84,6 @@ impl SearchableListItem for DriveChoice {
 
     fn value(&self) -> &char {
         &self.letter
-    }
-}
-
-/// The name of a kind of drive.
-pub fn kind_name(kind: DriveKind) -> &'static str {
-    match kind {
-        DriveKind::Fixed => "Local disk",
-        DriveKind::Removable => "Removable drive",
-        DriveKind::Network => "Network drive",
-        DriveKind::Optical => "Optical drive",
-        DriveKind::RamDisk => "RAM disk",
-        DriveKind::Unknown => "Drive",
     }
 }
 

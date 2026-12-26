@@ -21,10 +21,10 @@ use gpui_kit::{
     StatefulInteractiveElement as _, Styled as _, Window, div, img, rems,
 };
 
-use crate::drive_picker::kind_name;
 use crate::errors;
 use crate::folder_count::FolderCount;
 use crate::selection::Selection;
+use crate::strings::{self, properties as text};
 
 /// Width and height of the Windows icon, in rems.
 const ICON_SIZE: f32 = 3.;
@@ -184,9 +184,11 @@ impl PropertiesTab {
     /// The type of a folder or file, or the kind of a drive with its file system.
     fn kind(&self) -> SharedString {
         match &self.details {
-            Details::Drive(drive) if drive.file_system.is_empty() => kind_name(drive.kind).into(),
+            Details::Drive(drive) if drive.file_system.is_empty() => {
+                strings::drive_kind(drive.kind).into()
+            }
             Details::Drive(drive) => {
-                format!("{}, {}", kind_name(drive.kind), drive.file_system).into()
+                format!("{}, {}", strings::drive_kind(drive.kind), drive.file_system).into()
             }
             Details::Item(item) => item.type_name.clone().into(),
             Details::Pending | Details::Failed(_) => SharedString::default(),
@@ -231,7 +233,7 @@ impl PropertiesTab {
         });
         let free = drive.map(|drive| {
             let free = format::short_size(drive.free_bytes());
-            format!("{free} free of {}", format::short_size(drive.total_bytes()))
+            strings::free_of_total(&free, &format::short_size(drive.total_bytes()))
         });
 
         v_flex()
@@ -242,7 +244,7 @@ impl PropertiesTab {
                     .child(
                         Progress::new("used-space")
                             .value(used_percent)
-                            .accessibility_label("Used space"),
+                            .accessibility_label(text::USED_SPACE),
                     )
                     .child(
                         div()
@@ -253,16 +255,16 @@ impl PropertiesTab {
                     ),
             )
             .child(values([
-                ("Capacity", size(DriveDetails::total_bytes)),
-                ("Used space", size(DriveDetails::used_bytes)),
-                ("Free space", size(DriveDetails::free_bytes)),
+                (text::CAPACITY, size(DriveDetails::total_bytes)),
+                (text::USED_SPACE, size(DriveDetails::used_bytes)),
+                (text::FREE_SPACE, size(DriveDetails::free_bytes)),
             ]))
             .child(values([
-                ("Sectors per cluster", number(|drive| drive.sectors_per_cluster.into())),
-                ("Bytes per sector", number(|drive| drive.bytes_per_sector.into())),
-                ("Bytes per cluster", number(DriveDetails::bytes_per_cluster)),
-                ("Total clusters", number(|drive| drive.total_clusters)),
-                ("Free clusters", number(|drive| drive.free_clusters)),
+                (text::SECTORS_PER_CLUSTER, number(|drive| drive.sectors_per_cluster.into())),
+                (text::BYTES_PER_SECTOR, number(|drive| drive.bytes_per_sector.into())),
+                (text::BYTES_PER_CLUSTER, number(DriveDetails::bytes_per_cluster)),
+                (text::TOTAL_CLUSTERS, number(|drive| drive.total_clusters)),
+                (text::FREE_CLUSTERS, number(|drive| drive.free_clusters)),
             ]))
             .into_any_element()
     }
@@ -273,14 +275,14 @@ impl PropertiesTab {
             Details::Item(item) => Some(item),
             _ => None,
         };
-        let short_name =
-            item.map(|item| item.short_name.clone().unwrap_or_else(|| "None".to_owned()));
+        let short_name = item
+            .map(|item| item.short_name.clone().unwrap_or_else(|| text::NO_SHORT_NAME.to_owned()));
         if !self.selection.is_folder() {
             let size = |bytes: Option<u64>| bytes.map(format::size);
             return values([
-                ("Size", item.and_then(|item| size(item.size))),
-                ("Size on disk", item.and_then(|item| size(item.size_on_disk))),
-                ("MS-DOS name", short_name),
+                (text::SIZE, item.and_then(|item| size(item.size))),
+                (text::SIZE_ON_DISK, item.and_then(|item| size(item.size_on_disk))),
+                (text::SHORT_NAME, short_name),
             ])
             .into_any_element();
         }
@@ -292,10 +294,13 @@ impl PropertiesTab {
         v_flex()
             .gap_4()
             .child(values([
-                ("Size", totals.map(|totals| format::size(totals.size))),
-                ("Size on disk", totals.map(|totals| format::size(totals.size_on_disk))),
-                ("Contains", totals.map(contains)),
-                ("MS-DOS name", short_name),
+                (text::SIZE, totals.map(|totals| format::size(totals.size))),
+                (text::SIZE_ON_DISK, totals.map(|totals| format::size(totals.size_on_disk))),
+                (
+                    text::CONTAINS,
+                    totals.map(|totals| strings::files_and_folders(totals.files, totals.folders)),
+                ),
+                (text::SHORT_NAME, short_name),
             ]))
             .when(self.count.is_none(), |this| {
                 this.child(
@@ -303,7 +308,7 @@ impl PropertiesTab {
                         Button::new("calculate-size")
                             .outline()
                             .small()
-                            .label("Calculate size")
+                            .label(text::CALCULATE_SIZE)
                             .on_click(cx.listener(|this, _, _, cx| this.start_count(cx))),
                     ),
                 )
@@ -315,7 +320,7 @@ impl PropertiesTab {
                         .text_sm()
                         .text_color(cx.theme().muted_foreground)
                         .child(Spinner::new().small())
-                        .child("Counting…"),
+                        .child(text::COUNTING),
                 )
             })
             .children(left_out.into_iter().map(|line| notice(line, cx)))
@@ -365,27 +370,14 @@ pub fn notice(text: impl Into<SharedString>, cx: &App) -> impl IntoElement {
         .child(div().min_w_0().child(text.into()))
 }
 
-/// Counted files and folders, such as `2,092 files, 114 folders`.
-fn contains(totals: FolderTotals) -> String {
-    format!("{}, {}", counted(totals.files, "file"), counted(totals.folders, "folder"))
-}
-
-/// A number with its noun, such as `1 file` or `2,092 files`.
-fn counted(number: u64, noun: &str) -> String {
-    let plural = if number == 1 { "" } else { "s" };
-    format!("{} {noun}{plural}", format::number(number))
-}
-
 /// What the totals do not include, one line per reason.
 fn left_out(totals: FolderTotals) -> Vec<String> {
     let mut lines = Vec::new();
     if totals.unreadable_folders > 0 {
-        let folders = counted(totals.unreadable_folders, "folder");
-        lines.push(format!("Not included: {folders} that could not be opened."));
+        lines.push(strings::unreadable_folders(totals.unreadable_folders));
     }
     if totals.online_only_folders > 0 {
-        let folders = counted(totals.online_only_folders, "folder");
-        lines.push(format!("Not included: the contents of {folders} available only online."));
+        lines.push(strings::online_only_folders(totals.online_only_folders));
     }
     lines
 }

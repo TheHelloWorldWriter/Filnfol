@@ -13,16 +13,17 @@ use gpui_kit::{
 
 use crate::errors;
 use crate::properties_tab::notice;
+use crate::strings::attributes as text;
 
 /// Gives access to one attribute.
 type Field = fn(&mut Attributes) -> &mut bool;
 
 /// The attributes that can be changed, in display order.
 const CHANGEABLE: [(&str, Field); 4] = [
-    ("Archive", |attributes| &mut attributes.archive),
-    ("Hidden", |attributes| &mut attributes.hidden),
-    ("Read-only", |attributes| &mut attributes.readonly),
-    ("System", |attributes| &mut attributes.system),
+    (text::ARCHIVE, |attributes| &mut attributes.archive),
+    (text::HIDDEN, |attributes| &mut attributes.hidden),
+    (text::READ_ONLY, |attributes| &mut attributes.readonly),
+    (text::SYSTEM, |attributes| &mut attributes.system),
 ];
 
 /// The Attributes tab.
@@ -142,8 +143,8 @@ impl Render for AttributesTab {
                     cx.notify();
                 }))
         });
-        let directory = Checkbox::new("Directory")
-            .label("Directory")
+        let directory = Checkbox::new(text::DIRECTORY)
+            .label(text::DIRECTORY)
             .checked(self.edited.directory)
             .disabled(true);
 
@@ -157,7 +158,7 @@ impl Render for AttributesTab {
                     h_flex().child(
                         Button::new("apply")
                             .primary()
-                            .label("Apply")
+                            .label(text::APPLY)
                             .disabled(!self.has_changes() || self.is_writing)
                             .on_click(cx.listener(|this, _, _, cx| this.apply(cx))),
                     ),

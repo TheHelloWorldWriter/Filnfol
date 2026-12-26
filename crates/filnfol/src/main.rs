@@ -19,6 +19,7 @@ mod main_window;
 mod properties_tab;
 mod selection;
 mod settings;
+mod strings;
 
 use std::env;
 use std::path::{Component, Prefix};
@@ -60,7 +61,10 @@ fn main() {
         let options = WindowOptions {
             window_bounds: Some(bounds),
             window_min_size: Some(size(px(MIN_WIDTH), px(MIN_HEIGHT))),
-            titlebar: Some(TitlebarOptions { title: Some("Filnfol".into()), ..Default::default() }),
+            titlebar: Some(TitlebarOptions {
+                title: Some(strings::APP_NAME.into()),
+                ..Default::default()
+            }),
             ..Default::default()
         };
 

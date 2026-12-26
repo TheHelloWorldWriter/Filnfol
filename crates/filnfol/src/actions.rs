@@ -6,6 +6,7 @@ use gpui_kit::component::menu::AppMenuBar;
 use gpui_kit::{Action, App, Entity, KeyBinding, Menu, MenuItem, actions};
 
 use crate::settings::Settings;
+use crate::strings::{self, menu};
 
 actions!(
     filnfol,
@@ -70,30 +71,31 @@ fn menus(settings: &Settings) -> Vec<Menu> {
             .checked(settings.sort_descending == descending)
     };
     vec![
-        Menu::new("File").items([MenuItem::action("Exit", Exit)]),
-        Menu::new("View").items([
-            MenuItem::action("Drive Properties", ShowDrive),
-            MenuItem::action("Refresh", Refresh),
+        Menu::new(menu::FILE).items([MenuItem::action(menu::EXIT, Exit)]),
+        Menu::new(menu::VIEW).items([
+            MenuItem::action(menu::DRIVE_PROPERTIES, ShowDrive),
+            MenuItem::action(menu::REFRESH, Refresh),
             MenuItem::separator(),
-            MenuItem::submenu(Menu::new("Sort By").items([
-                sort_by("Name", SortKey::Name),
-                sort_by("Type", SortKey::Type),
-                sort_by("Date Modified", SortKey::Modified),
+            MenuItem::submenu(Menu::new(menu::SORT_BY).items([
+                sort_by(menu::NAME, SortKey::Name),
+                sort_by(menu::TYPE, SortKey::Type),
+                sort_by(menu::DATE_MODIFIED, SortKey::Modified),
                 MenuItem::separator(),
-                direction("Ascending", false),
-                direction("Descending", true),
+                direction(menu::ASCENDING, false),
+                direction(menu::DESCENDING, true),
             ])),
             MenuItem::separator(),
-            MenuItem::action("Show Icon", ToggleIcon).checked(settings.show_icon),
-            MenuItem::action("Calculate Folder Sizes", ToggleFolderSizes)
+            MenuItem::action(menu::SHOW_ICON, ToggleIcon).checked(settings.show_icon),
+            MenuItem::action(menu::CALCULATE_FOLDER_SIZES, ToggleFolderSizes)
                 .checked(settings.calculate_folder_sizes),
-            MenuItem::action("Always on Top", ToggleAlwaysOnTop).checked(settings.always_on_top),
+            MenuItem::action(menu::ALWAYS_ON_TOP, ToggleAlwaysOnTop)
+                .checked(settings.always_on_top),
         ]),
-        Menu::new("Help").items([
-            MenuItem::action("Filnfol Help", OpenHelp),
-            MenuItem::action("Filnfol on GitHub", OpenGitHub),
+        Menu::new(menu::HELP).items([
+            MenuItem::action(menu::APP_HELP, OpenHelp),
+            MenuItem::action(strings::ON_GITHUB, OpenGitHub),
             MenuItem::separator(),
-            MenuItem::action("About Filnfol", ShowAbout),
+            MenuItem::action(strings::ABOUT, ShowAbout),
         ]),
     ]
 }

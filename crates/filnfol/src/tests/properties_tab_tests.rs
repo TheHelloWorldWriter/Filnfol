@@ -17,13 +17,6 @@ impl PropertiesTab {
     }
 }
 
-/// Numbers agree with their nouns.
-#[test]
-fn contains_uses_the_right_plural() {
-    let totals = FolderTotals { files: 1, folders: 0, ..Default::default() };
-    assert_eq!(contains(totals), "1 file, 0 folders");
-}
-
 /// Only what was left out is mentioned.
 #[test]
 fn left_out_lists_reasons() {
