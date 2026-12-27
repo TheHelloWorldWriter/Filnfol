@@ -78,11 +78,15 @@ pub mod properties {
     pub const CAPACITY: &str = "Capacity";
     /// Also read by screen readers for the bar, and shown below it.
     pub const USED_SPACE: &str = "Used space";
+    /// Below the bar: the selected folder.
+    pub const THIS_FOLDER: &str = "This folder";
+    /// Below the bar: the selected file.
+    pub const THIS_FILE: &str = "This file";
     /// Below the bar of a folder or file: what everything else takes.
-    pub const OTHER_USED_SPACE: &str = "Other";
-    /// Read by screen readers for the bar of a folder or file.
-    pub const SHARE_OF_DRIVE: &str = "Share of the drive";
-    /// Free space of the drive.
+    pub const OTHER_FILES: &str = "Other files";
+    /// How much of the drive a folder or file takes. Also read by screen readers for the bar.
+    pub const SHARE_OF_DRIVE: &str = "Share of drive";
+    /// Free space of the drive, also shown below the bar.
     pub const FREE_SPACE: &str = "Free space";
     /// Cluster figure of the drive.
     pub const SECTORS_PER_CLUSTER: &str = "Sectors per cluster";
@@ -212,9 +216,15 @@ pub fn free(size: &str) -> String {
     format!("{size} free")
 }
 
-/// What a folder or file takes, such as `0.83% of drive, 1.9% of used space`.
-pub fn share(of_drive: &str, of_used: &str) -> String {
-    format!("{of_drive} of drive, {of_used} of used space")
+/// What a folder or file takes of the drive, such as `0.83% (1.9% of used space)`.
+///
+/// `None` is a share too small for a number.
+pub fn share(of_drive: Option<String>, of_used: Option<String>) -> String {
+    let of_drive = of_drive.unwrap_or_else(|| "Less than 0.01%".to_owned());
+    match of_used {
+        Some(of_used) => format!("{of_drive} ({of_used} of used space)"),
+        None => of_drive,
+    }
 }
 
 /// Counted files and folders, such as `2,092 files, 114 folders`.

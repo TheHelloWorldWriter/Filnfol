@@ -270,16 +270,11 @@ impl PropertiesTab {
                 text::USED_SPACE,
                 used_part,
                 vec![(used_part, look.bar)],
-                [
-                    (
-                        look.bar,
-                        drive.map(|drive| strings::used(&format::short_size(drive.used_bytes()))),
-                    ),
-                    (
-                        look.well,
-                        drive.map(|drive| strings::free(&format::short_size(drive.free_bytes()))),
-                    ),
-                ],
+                drive.map_or_else(Vec::new, |drive| {
+                    let used = strings::used(&format::short_size(drive.used_bytes()));
+                    let free = strings::free(&format::short_size(drive.free_bytes()));
+                    vec![(look.bar, used.into()), (look.well, free.into())]
+                }),
                 look,
             ))
             .child(values(
@@ -303,29 +298,37 @@ impl PropertiesTab {
             .into_any_element()
     }
 
-    /// The space of the whole drive, with what the folder or file takes of it.
+    /// The space of the whole drive, with what the folder or file takes of it, and its share as
+    /// text.
     ///
     /// `size` is `None` while it is not known.
-    fn render_share(&self, size: Option<u64>, look: Look) -> Div {
-        let (used, total) = self
-            .drive
-            .as_ref()
-            .map_or((0, 0), |(_, drive)| (drive.used_bytes(), drive.total_bytes()));
+    fn render_share(&self, size: Option<u64>, look: Look) -> (Div, Option<String>) {
+        let drive = self.drive.as_ref().map(|(_, drive)| drive);
+        let (used, total) = drive.map_or((0, 0), |drive| (drive.used_bytes(), drive.total_bytes()));
         // Files with several hard links count each time, so a folder can seem larger than that.
-        let size = size.map(|size| size.min(used));
+        let size = drive.and(size).map(|size| size.min(used));
         let item_part = part(size.unwrap_or(0), total);
-        let is_known = self.drive.is_some();
-        let share = size.filter(|_| is_known).map(|size| {
-            strings::share(&format::percent(size, total), &format::percent(size, used))
-        });
-        let rest = if share.is_some() { text::OTHER_USED_SPACE } else { text::USED_SPACE };
-        space_bar(
+        let this = if self.selection.is_folder() { text::THIS_FOLDER } else { text::THIS_FILE };
+        let mut legend: Vec<(Hsla, SharedString)> = Vec::new();
+        if drive.is_some() {
+            if size.is_some() {
+                legend.push((look.bar, this.into()));
+                legend.push((look.bar_rest, text::OTHER_FILES.into()));
+            } else {
+                legend.push((look.bar_rest, text::USED_SPACE.into()));
+            }
+            legend.push((look.well, text::FREE_SPACE.into()));
+        }
+        let bar = space_bar(
             text::SHARE_OF_DRIVE,
             item_part,
             vec![(part(used, total), look.bar_rest), (item_part, look.bar)],
-            [(look.bar, share), (look.bar_rest, is_known.then(|| rest.to_owned()))],
+            legend,
             look,
-        )
+        );
+        let share = size
+            .map(|size| strings::share(format::percent(size, total), format::percent(size, used)));
+        (bar, share)
     }
 
     /// The figures of a folder or file.
@@ -338,14 +341,16 @@ impl PropertiesTab {
             .map(|item| item.short_name.clone().unwrap_or_else(|| text::NO_SHORT_NAME.to_owned()));
         if !self.selection.is_folder() {
             let size = |bytes: Option<u64>| bytes.map(format::size);
+            let (bar, share) = self.render_share(item.and_then(|item| item.size_on_disk), look);
             return v_flex()
                 .gap_2()
-                .child(self.render_share(item.and_then(|item| item.size_on_disk), look))
+                .child(bar)
                 .child(values(
                     look,
                     [
                         (text::SIZE, item.and_then(|item| size(item.size))),
                         (text::SIZE_ON_DISK, item.and_then(|item| size(item.size_on_disk))),
+                        (text::SHARE_OF_DRIVE, share),
                         (text::SHORT_NAME, short_name),
                     ],
                 ))
@@ -356,14 +361,16 @@ impl PropertiesTab {
         let totals = count.map(FolderCount::totals);
         let is_counting = count.is_some_and(|count| !count.is_finished());
         let left_out = totals.map(left_out).unwrap_or_default();
+        let (bar, share) = self.render_share(totals.map(|totals| totals.size_on_disk), look);
         v_flex()
             .gap_2()
-            .child(self.render_share(totals.map(|totals| totals.size_on_disk), look))
+            .child(bar)
             .child(values(
                 look,
                 [
                     (text::SIZE, totals.map(|totals| format::size(totals.size))),
                     (text::SIZE_ON_DISK, totals.map(|totals| format::size(totals.size_on_disk))),
+                    (text::SHARE_OF_DRIVE, share),
                     (
                         text::CONTAINS,
                         totals
@@ -425,15 +432,15 @@ fn part(bytes: u64, total: u64) -> f32 {
     (bytes as f64 / total.max(1) as f64).min(1.) as f32
 }
 
-/// A bar that stands for a whole drive, and a line below it that explains two of its colors.
+/// A bar that stands for a whole drive, and a line below it that explains its colors.
 ///
 /// `value` is what screen readers read. All `fills` start at the left, and later ones cover
-/// earlier ones. A color without a text is not explained.
+/// earlier ones.
 fn space_bar(
     label: &'static str,
     value: f32,
     fills: Vec<(f32, Hsla)>,
-    legend: [(Hsla, Option<String>); 2],
+    legend: Vec<(Hsla, SharedString)>,
     look: Look,
 ) -> Div {
     let bar = canvas(
@@ -448,21 +455,19 @@ fn space_bar(
             }
         },
     );
-    let [first, second] = legend.map(|(color, text)| {
-        h_flex().min_w_0().gap_1p5().children(text.map(|text| {
-            h_flex()
-                .min_w_0()
-                .gap_1p5()
-                .child(
-                    div()
-                        .flex_none()
-                        .size(px(10.))
-                        .bg(color)
-                        .border(look.line())
-                        .border_color(look.dots),
-                )
-                .child(div().min_w_0().truncate().child(text))
-        }))
+    let legend = legend.into_iter().map(|(color, text)| {
+        h_flex()
+            .flex_none()
+            .gap_1p5()
+            .child(
+                div()
+                    .flex_none()
+                    .size(px(10.))
+                    .bg(color)
+                    .border(look.line())
+                    .border_color(look.dots),
+            )
+            .child(text)
     });
     v_flex()
         .gap_1()
@@ -477,15 +482,7 @@ fn space_bar(
                 .shadow(look.sunken())
                 .child(bar.size_full()),
         )
-        .child(
-            h_flex()
-                .h(LINE_HEIGHT)
-                .line_height(LINE_HEIGHT)
-                .justify_between()
-                .gap_4()
-                .child(first)
-                .child(second.flex_none()),
-        )
+        .child(h_flex().h(LINE_HEIGHT).line_height(LINE_HEIGHT).gap_5().children(legend))
 }
 
 /// A line about something that went wrong.

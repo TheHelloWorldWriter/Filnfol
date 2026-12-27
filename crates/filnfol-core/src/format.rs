@@ -52,16 +52,18 @@ pub fn number(value: u64) -> String {
 }
 
 /// How much `part` is of `whole`, such as `44%`, `1.9%` or `0.83%`. The smaller, the more decimals.
-pub fn percent(part: u64, whole: u64) -> String {
+///
+/// `None` when it is more than nothing, but less than `0.01%`.
+pub fn percent(part: u64, whole: u64) -> Option<String> {
     let percent = 100. * part as f64 / whole.max(1) as f64;
     let digits = match percent {
         0. => "0".to_owned(),
-        ..0.01 => "<0.01".to_owned(),
+        ..0.01 => return None,
         ..1. => format!("{percent:.2}"),
         ..10. => format!("{percent:.1}"),
         _ => format!("{percent:.0}"),
     };
-    digits.replace('.', &locale_info(USER_DEFAULT, LOCALE_SDECIMAL)) + "%"
+    Some(digits.replace('.', &locale_info(USER_DEFAULT, LOCALE_SDECIMAL)) + "%")
 }
 
 /// Long date and time in local time, such as `Thursday, October 23, 1997 8:58:09 AM`.
