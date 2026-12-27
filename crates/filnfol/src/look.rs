@@ -33,8 +33,10 @@ struct Palette {
     field: u32,
     /// What is selected.
     selection: u32,
-    /// The bar of used space, links and the focus.
+    /// The main part of the bar of space, links and the focus.
     bar: u32,
+    /// The rest of the used space in the bar.
+    bar_rest: u32,
     /// The row below the mouse pointer.
     hover: u32,
     /// The lit edges.
@@ -63,6 +65,7 @@ const LIGHT: Palette = Palette {
     field: 0xd6d8da,
     selection: 0x000080,
     bar: 0x000080,
+    bar_rest: 0x9a9ea2,
     hover: 0xe9ebed,
     light: 0xffffff,
     raised_outer: 0x7f8387,
@@ -83,6 +86,7 @@ const DARK: Palette = Palette {
     field: 0x33373b,
     selection: 0x2b3fb5,
     bar: 0x5468dc,
+    bar_rest: 0x5c6269,
     hover: 0x2a2d31,
     light: 0x565b61,
     raised_outer: 0x1c1e21,
@@ -112,8 +116,10 @@ pub struct Look {
     pub selection: Hsla,
     /// Text on `selection`.
     pub selection_ink: Hsla,
-    /// The bar of used space.
+    /// The main part of the bar of space.
     pub bar: Hsla,
+    /// The rest of the used space in the bar.
+    pub bar_rest: Hsla,
     /// The lines of the tree.
     pub dots: Hsla,
     /// The lit edges.
@@ -146,6 +152,7 @@ impl Look {
             selection: color(palette.selection),
             selection_ink: color(0xffffff),
             bar: color(palette.bar),
+            bar_rest: color(palette.bar_rest),
             dots: color(palette.dots),
             light: color(palette.light),
             raised_outer: color(palette.raised_outer),

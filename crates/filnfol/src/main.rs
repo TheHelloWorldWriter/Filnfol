@@ -27,7 +27,6 @@ mod tree_lines;
 mod windows_icon;
 
 use std::env;
-use std::path::{Component, Prefix};
 
 use filnfol_core::drives;
 use gpui_kit::{
@@ -81,15 +80,6 @@ fn main() {
 
 /// The drive the app is on, or the first drive if it runs from a network path.
 fn start_drive() -> char {
-    let own_drive = env::current_exe().ok().and_then(|exe| match exe.components().next()? {
-        Component::Prefix(prefix) => match prefix.kind() {
-            Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => Some(char::from(letter)),
-            _ => None,
-        },
-        _ => None,
-    });
-    own_drive
-        .map(|letter| letter.to_ascii_uppercase())
-        .or_else(|| drives::letters().first().copied())
-        .unwrap_or('C')
+    let own_drive = env::current_exe().ok().and_then(|exe| drives::letter_of(&exe));
+    own_drive.or_else(|| drives::letters().first().copied()).unwrap_or('C')
 }

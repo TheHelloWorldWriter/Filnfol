@@ -1,7 +1,7 @@
 //! The drives of this PC: letters, kind, label, clusters and space.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 
 use windows::Win32::Foundation::NO_ERROR;
 use windows::Win32::NetworkManagement::WNet::WNetGetConnectionW;
@@ -108,6 +108,19 @@ pub fn letters() -> Vec<char> {
 /// Root path of a drive, such as `C:\`.
 pub fn root(letter: char) -> PathBuf {
     PathBuf::from(format!("{letter}:\\"))
+}
+
+/// The letter of the drive a path is on, or `None` for a network path.
+pub fn letter_of(path: &Path) -> Option<char> {
+    match path.components().next()? {
+        Component::Prefix(prefix) => match prefix.kind() {
+            Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => {
+                Some(char::from(letter).to_ascii_uppercase())
+            }
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// Kind and label of a drive. Never fails: a drive without a disk has no label.

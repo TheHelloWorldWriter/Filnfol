@@ -76,8 +76,12 @@ pub mod browser {
 pub mod properties {
     /// Size of the drive.
     pub const CAPACITY: &str = "Capacity";
-    /// Also read by screen readers for the bar.
+    /// Also read by screen readers for the bar, and shown below it.
     pub const USED_SPACE: &str = "Used space";
+    /// Below the bar of a folder or file: what everything else takes.
+    pub const OTHER_USED_SPACE: &str = "Other";
+    /// Read by screen readers for the bar of a folder or file.
+    pub const SHARE_OF_DRIVE: &str = "Share of the drive";
     /// Free space of the drive.
     pub const FREE_SPACE: &str = "Free space";
     /// Cluster figure of the drive.
@@ -198,9 +202,19 @@ pub fn local_time_error(error: LocalTimeError) -> &'static str {
     }
 }
 
-/// Free space of a drive, such as `120 GB free of 476 GB`.
-pub fn free_of_total(free: &str, total: &str) -> String {
-    format!("{free} free of {total}")
+/// Used space of a drive, such as `53.7 GB used`.
+pub fn used(size: &str) -> String {
+    format!("{size} used")
+}
+
+/// Free space of a drive, such as `67.3 GB free`.
+pub fn free(size: &str) -> String {
+    format!("{size} free")
+}
+
+/// What a folder or file takes, such as `0.83% of drive, 1.9% of used space`.
+pub fn share(of_drive: &str, of_used: &str) -> String {
+    format!("{of_drive} of drive, {of_used} of used space")
 }
 
 /// Counted files and folders, such as `2,092 files, 114 folders`.

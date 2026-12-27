@@ -12,10 +12,10 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Bounds, Context, Div, Entity, FontWeight,
+    AnyElement, App, AppContext as _, Bounds, Context, Div, Entity, FontWeight, Hsla,
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, RenderImage,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas, div, fill, img,
-    point, px, size,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas, div, fill, img, px,
+    size,
 };
 
 use crate::errors;
@@ -30,9 +30,6 @@ const ICON_SIZE: Pixels = px(48.);
 
 /// Height of a line with a name and a value.
 const LINE_HEIGHT: Pixels = px(24.);
-
-/// Width of a block in the bar of used space, with the gap after it.
-const BLOCK_WIDTH: Pixels = px(12.);
 
 /// What has been read about the selection.
 enum Details {
@@ -54,6 +51,8 @@ pub struct PropertiesTab {
     name: SharedString,
     /// What is known about it.
     details: Details,
+    /// The drive a folder or file is on, with its letter.
+    drive: Option<(char, DriveDetails)>,
     /// Its Windows icon.
     icon: Option<Arc<RenderImage>>,
     /// The count of the selected folder.
@@ -73,6 +72,7 @@ impl PropertiesTab {
             selection: Selection::Drive('C'),
             name: SharedString::default(),
             details: Details::Pending,
+            drive: None,
             icon: None,
             count: None,
             generation: 0,
@@ -99,6 +99,7 @@ impl PropertiesTab {
         }
         self.selection = selection;
         self.read_details(cx);
+        self.read_drive(cx);
         self.read_icon(window, cx);
         if self.calculate_folder_sizes {
             self.start_count(cx);
@@ -155,6 +156,28 @@ impl PropertiesTab {
                 if this.generation == generation {
                     this.details =
                         details.unwrap_or_else(|error| Details::Failed(errors::message(&error)));
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Reads the space of the drive a folder or file is on. Until then, what was known is shown.
+    fn read_drive(&mut self, cx: &mut Context<Self>) {
+        let letter = self.selection.item_path().and_then(drives::letter_of);
+        self.drive.take_if(|(known, _)| Some(*known) != letter);
+        let Some(letter) = letter else {
+            return;
+        };
+        let generation = self.generation;
+        let drive = cx.background_spawn(async move { drives::details(letter) });
+        cx.spawn(async move |this, cx| {
+            let drive = drive.await.ok();
+            this.update(cx, |this, cx| {
+                if this.generation == generation {
+                    this.drive = drive.map(|drive| (letter, drive));
                     cx.notify();
                 }
             })
@@ -238,32 +261,27 @@ impl PropertiesTab {
         let size = |value: fn(&DriveDetails) -> u64| drive.map(|drive| format::size(value(drive)));
         let number =
             |value: fn(&DriveDetails) -> u64| drive.map(|drive| format::number(value(drive)));
-        let used_percent = drive.map_or(0., |drive| {
-            100. * drive.used_bytes() as f32 / drive.total_bytes().max(1) as f32
-        });
-        let free = drive.map(|drive| {
-            let free = format::short_size(drive.free_bytes());
-            strings::free_of_total(&free, &format::short_size(drive.total_bytes()))
-        });
+        let (used, total) = drive.map_or((0, 0), |drive| (drive.used_bytes(), drive.total_bytes()));
+        let used_part = part(used, total);
 
         v_flex()
             .gap_2()
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(
-                        Progress::new("used-space")
-                            .value(used_percent)
-                            .accessibility_label(text::USED_SPACE)
-                            .h(px(20.))
-                            .p(px(3.))
-                            .bg(look.well)
-                            .rounded(look::RADIUS)
-                            .shadow(look.sunken())
-                            .child(blocks(used_percent / 100., look)),
-                    )
-                    .child(div().h(LINE_HEIGHT).line_height(LINE_HEIGHT).children(free)),
-            )
+            .child(space_bar(
+                text::USED_SPACE,
+                used_part,
+                vec![(used_part, look.bar)],
+                [
+                    (
+                        look.bar,
+                        drive.map(|drive| strings::used(&format::short_size(drive.used_bytes()))),
+                    ),
+                    (
+                        look.well,
+                        drive.map(|drive| strings::free(&format::short_size(drive.free_bytes()))),
+                    ),
+                ],
+                look,
+            ))
             .child(values(
                 look,
                 [
@@ -285,6 +303,31 @@ impl PropertiesTab {
             .into_any_element()
     }
 
+    /// The space of the whole drive, with what the folder or file takes of it.
+    ///
+    /// `size` is `None` while it is not known.
+    fn render_share(&self, size: Option<u64>, look: Look) -> Div {
+        let (used, total) = self
+            .drive
+            .as_ref()
+            .map_or((0, 0), |(_, drive)| (drive.used_bytes(), drive.total_bytes()));
+        // Files with several hard links count each time, so a folder can seem larger than that.
+        let size = size.map(|size| size.min(used));
+        let item_part = part(size.unwrap_or(0), total);
+        let is_known = self.drive.is_some();
+        let share = size.filter(|_| is_known).map(|size| {
+            strings::share(&format::percent(size, total), &format::percent(size, used))
+        });
+        let rest = if share.is_some() { text::OTHER_USED_SPACE } else { text::USED_SPACE };
+        space_bar(
+            text::SHARE_OF_DRIVE,
+            item_part,
+            vec![(part(used, total), look.bar_rest), (item_part, look.bar)],
+            [(look.bar, share), (look.bar_rest, is_known.then(|| rest.to_owned()))],
+            look,
+        )
+    }
+
     /// The figures of a folder or file.
     fn render_item(&self, look: Look, cx: &mut Context<Self>) -> AnyElement {
         let item = match &self.details {
@@ -295,15 +338,18 @@ impl PropertiesTab {
             .map(|item| item.short_name.clone().unwrap_or_else(|| text::NO_SHORT_NAME.to_owned()));
         if !self.selection.is_folder() {
             let size = |bytes: Option<u64>| bytes.map(format::size);
-            return values(
-                look,
-                [
-                    (text::SIZE, item.and_then(|item| size(item.size))),
-                    (text::SIZE_ON_DISK, item.and_then(|item| size(item.size_on_disk))),
-                    (text::SHORT_NAME, short_name),
-                ],
-            )
-            .into_any_element();
+            return v_flex()
+                .gap_2()
+                .child(self.render_share(item.and_then(|item| item.size_on_disk), look))
+                .child(values(
+                    look,
+                    [
+                        (text::SIZE, item.and_then(|item| size(item.size))),
+                        (text::SIZE_ON_DISK, item.and_then(|item| size(item.size_on_disk))),
+                        (text::SHORT_NAME, short_name),
+                    ],
+                ))
+                .into_any_element();
         }
 
         let count = self.count.as_ref().map(|count| count.read(cx));
@@ -311,7 +357,8 @@ impl PropertiesTab {
         let is_counting = count.is_some_and(|count| !count.is_finished());
         let left_out = totals.map(left_out).unwrap_or_default();
         v_flex()
-            .gap_3()
+            .gap_2()
+            .child(self.render_share(totals.map(|totals| totals.size_on_disk), look))
             .child(values(
                 look,
                 [
@@ -373,24 +420,72 @@ fn values<const N: usize>(look: Look, rows: [(&'static str, Option<String>); N])
     }))
 }
 
-/// The blocks that fill `part` of a bar, which is between 0 and 1. All blocks are whole.
-fn blocks(part: f32, look: Look) -> impl IntoElement {
-    canvas(
+/// How much `bytes` is of `total`, between 0 and 1.
+fn part(bytes: u64, total: u64) -> f32 {
+    (bytes as f64 / total.max(1) as f64).min(1.) as f32
+}
+
+/// A bar that stands for a whole drive, and a line below it that explains two of its colors.
+///
+/// `value` is what screen readers read. All `fills` start at the left, and later ones cover
+/// earlier ones. A color without a text is not explained.
+fn space_bar(
+    label: &'static str,
+    value: f32,
+    fills: Vec<(f32, Hsla)>,
+    legend: [(Hsla, Option<String>); 2],
+    look: Look,
+) -> Div {
+    let bar = canvas(
         |_, _, _| {},
         move |bounds: Bounds<Pixels>, (), window, _| {
-            let gap = px(2.);
-            let count = ((bounds.size.width + gap) / BLOCK_WIDTH).round().max(1.);
-            let width = (bounds.size.width + gap) / count;
-            for ix in 0..(count * part).round() as usize {
-                let left = window.pixel_snap(bounds.left() + width * ix as f32);
-                let right = window.pixel_snap(bounds.left() + width * (ix + 1) as f32) - gap;
-                let block =
-                    Bounds::new(point(left, bounds.top()), size(right - left, bounds.size.height));
-                window.paint_quad(fill(block, look.bar));
+            // Anything that takes space stays visible, however little it is.
+            let smallest = look.line() * 2.;
+            for (part, color) in fills.into_iter().filter(|(part, _)| *part > 0.) {
+                let width = window.pixel_snap(bounds.size.width * part).max(smallest);
+                let area = Bounds::new(bounds.origin, size(width, bounds.size.height));
+                window.paint_quad(fill(area, color));
             }
         },
-    )
-    .size_full()
+    );
+    let [first, second] = legend.map(|(color, text)| {
+        h_flex().min_w_0().gap_1p5().children(text.map(|text| {
+            h_flex()
+                .min_w_0()
+                .gap_1p5()
+                .child(
+                    div()
+                        .flex_none()
+                        .size(px(10.))
+                        .bg(color)
+                        .border(look.line())
+                        .border_color(look.dots),
+                )
+                .child(div().min_w_0().truncate().child(text))
+        }))
+    });
+    v_flex()
+        .gap_1()
+        .child(
+            Progress::new("space")
+                .value(value * 100.)
+                .accessibility_label(label)
+                .h(px(20.))
+                .p(px(3.))
+                .bg(look.well)
+                .rounded(look::RADIUS)
+                .shadow(look.sunken())
+                .child(bar.size_full()),
+        )
+        .child(
+            h_flex()
+                .h(LINE_HEIGHT)
+                .line_height(LINE_HEIGHT)
+                .justify_between()
+                .gap_4()
+                .child(first)
+                .child(second.flex_none()),
+        )
 }
 
 /// A line about something that went wrong.

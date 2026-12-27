@@ -68,3 +68,12 @@ fn error_boxes_are_disabled() {
     let mode = unsafe { GetErrorMode() };
     assert_eq!(mode & SEM_FAILCRITICALERRORS.0, SEM_FAILCRITICALERRORS.0);
 }
+
+/// Only paths on a drive have a letter.
+#[test]
+fn letters_of_paths() {
+    assert_eq!(letter_of(Path::new(r"d:\folder")), Some('D'));
+    assert_eq!(letter_of(Path::new(r"\\?\C:\folder")), Some('C'));
+    assert_eq!(letter_of(Path::new(r"\\server\share\folder")), None);
+    assert_eq!(letter_of(Path::new("folder")), None);
+}

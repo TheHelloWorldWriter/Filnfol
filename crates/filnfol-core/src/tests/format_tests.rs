@@ -87,3 +87,21 @@ fn clocks() {
     assert!(has_24_hours(&locale_info(LOCALE_NAME_INVARIANT, LOCALE_STIMEFORMAT)));
     assert_eq!(locale_info(w!("not a locale"), LOCALE_STIMEFORMAT), "");
 }
+
+/// Small shares get more decimals, and are never shown as nothing.
+#[test]
+fn percents() {
+    let point = locale_info(USER_DEFAULT, LOCALE_SDECIMAL);
+    let cases = [
+        (0, 100, "0%"),
+        (1, 1_000_000, "<0.01%"),
+        (83, 10_000, "0.83%"),
+        (19, 1000, "1.9%"),
+        (444, 1000, "44%"),
+        (5, 5, "100%"),
+        (0, 0, "0%"),
+    ];
+    for (part, whole, expected) in cases {
+        assert_eq!(percent(part, whole), expected.replace('.', &point));
+    }
+}
