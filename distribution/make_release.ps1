@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Builds the release exe and packs it as the portable kit.
+Builds the release exe and packs it as the portable kit and the installer.
 #>
 
 #Requires -Version 7
@@ -19,3 +19,4 @@ try {
 }
 
 & (Join-Path $PSScriptRoot 'portable' 'make_portable.ps1')
+& (Join-Path $PSScriptRoot 'installer' 'make_installer.ps1')
