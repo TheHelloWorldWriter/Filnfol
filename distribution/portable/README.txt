@@ -5,9 +5,10 @@ Version {version}
 
 Browse a drive and inspect its files and folders.
 
-Filnfol ("Files 'n' Folders") is a small Windows app that shows what Windows
-knows about your drives, folders and files. It is a rewrite of Files and
-Folders 1.0, an app I released for Windows 95 in 1997.
+Filnfol ("Files 'n' Folders") is a small Windows app that shows the size,
+attributes and dates of your files and folders, and the space on your drives.
+It is a rewrite of Files and Folders 1.0, an app I released for Windows 95 in
+1997.
 
 - See how large a folder really is, how much space it takes on the disk, and
   its share of the drive.
