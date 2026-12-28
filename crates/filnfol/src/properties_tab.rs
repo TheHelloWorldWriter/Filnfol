@@ -335,8 +335,10 @@ impl PropertiesTab {
             Details::Item(item) => Some(item),
             _ => None,
         };
+        // Many drives store no short names, so the row is there only when it says something.
         let short_name = item
-            .map(|item| item.short_name.clone().unwrap_or_else(|| text::NO_SHORT_NAME.to_owned()));
+            .and_then(|item| item.short_name.clone())
+            .map(|name| (text::SHORT_NAME, Some(name)));
         if !self.selection.is_folder() {
             let size = |bytes: Option<u64>| bytes.map(format::size);
             let (bar, share) = self.render_share(item.and_then(|item| item.size_on_disk), look);
@@ -349,8 +351,9 @@ impl PropertiesTab {
                         (text::SIZE, item.and_then(|item| size(item.size))),
                         (text::SIZE_ON_DISK, item.and_then(|item| size(item.size_on_disk))),
                         (text::SHARE_OF_DRIVE, share),
-                        (text::SHORT_NAME, short_name),
-                    ],
+                    ]
+                    .into_iter()
+                    .chain(short_name),
                 ))
                 .into_any_element();
         }
@@ -374,8 +377,9 @@ impl PropertiesTab {
                         totals
                             .map(|totals| strings::files_and_folders(totals.files, totals.folders)),
                     ),
-                    (text::SHORT_NAME, short_name),
-                ],
+                ]
+                .into_iter()
+                .chain(short_name),
             ))
             .when(self.count.is_none(), |this| {
                 this.child(
@@ -408,8 +412,8 @@ impl Render for PropertiesTab {
 }
 
 /// A list of names and values. The values can be selected and copied.
-fn values<const N: usize>(look: Look, rows: [(&'static str, Option<String>); N]) -> Div {
-    v_flex().line_height(LINE_HEIGHT).children(rows.map(|(name, value)| {
+fn values(look: Look, rows: impl IntoIterator<Item = (&'static str, Option<String>)>) -> Div {
+    v_flex().line_height(LINE_HEIGHT).children(rows.into_iter().map(|(name, value)| {
         h_flex()
             .items_start()
             .min_h(LINE_HEIGHT)

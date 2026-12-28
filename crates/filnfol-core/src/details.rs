@@ -1,18 +1,15 @@
 //! Type, sizes and short name of one file or folder.
 
-use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::os::windows::fs::MetadataExt;
 use std::path::Path;
 
-use windows::Win32::Storage::FileSystem::{
-    CheckNameLegalDOS8Dot3W, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL,
-};
+use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL};
 use windows::Win32::UI::Shell::{
     SHFILEINFOW, SHGFI_TYPENAME, SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW,
 };
-use windows::core::{BOOL, HSTRING};
+use windows::core::HSTRING;
 
 use crate::win32::{self, Com};
 
@@ -27,7 +24,7 @@ pub struct ItemDetails {
     pub size: Option<u64>,
     /// The space the item takes on the disk in bytes, or `None` for folders.
     pub size_on_disk: Option<u64>,
-    /// The 8.3 name, or `None` when the item has none.
+    /// The separate 8.3 name, or `None` when the item has only its own name.
     pub short_name: Option<String>,
 }
 
@@ -77,26 +74,13 @@ fn size_on_disk(path: &Path, size: u64) -> u64 {
     })
 }
 
-/// The 8.3 name of an item, if it has one. Needs a verbatim path.
+/// The 8.3 name Windows stored beside the name of an item. Needs a verbatim path.
 fn short_name(path: &Path) -> Option<String> {
     let stored = win32::text(&win32::find_data(path).ok()?.cAlternateFileName);
-    if !stored.is_empty() {
-        return Some(stored);
-    }
-    let name = path.file_name().filter(|name| is_short_name(name))?;
-    Some(name.to_ascii_uppercase().to_string_lossy().into_owned())
-}
-
-/// Whether a name is its own 8.3 name, apart from the case.
-fn is_short_name(name: &OsStr) -> bool {
-    // Windows accepts these characters, but still gives such a file a separate 8.3 name.
-    if !name.is_ascii() || name.as_encoded_bytes().contains(&b' ') {
-        return false;
-    }
-    let mut legal = BOOL::default();
-    // SAFETY: the name ends with a null, and `legal` outlives the call.
-    let result = unsafe { CheckNameLegalDOS8Dot3W(&HSTRING::from(name), None, None, &mut legal) };
-    result.is_ok() && legal.as_bool()
+    // Some file systems store one that differs only in case.
+    let is_separate =
+        !stored.is_empty() && !path.file_name()?.eq_ignore_ascii_case(stored.as_str());
+    is_separate.then_some(stored)
 }
 
 #[cfg(test)]

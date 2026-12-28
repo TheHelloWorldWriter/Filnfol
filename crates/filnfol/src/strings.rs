@@ -105,10 +105,8 @@ pub mod properties {
     pub const SIZE_ON_DISK: &str = "Size on disk";
     /// Number of files and folders in a folder.
     pub const CONTAINS: &str = "Contains";
-    /// The 8.3 name.
+    /// The 8.3 name, shown only when it is separate from the name.
     pub const SHORT_NAME: &str = "MS-DOS name";
-    /// Shown when there is no 8.3 name.
-    pub const NO_SHORT_NAME: &str = "None";
     /// Starts the count of one folder.
     pub const CALCULATE_SIZE: &str = "Calculate size";
     /// Shown while the count runs.

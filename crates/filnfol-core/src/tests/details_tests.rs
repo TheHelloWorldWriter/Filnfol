@@ -29,7 +29,6 @@ fn ordinary_file() {
     assert_eq!(details.size, Some(100_000));
     let cluster_size = win32::cluster_size(folder.path()).unwrap();
     assert_eq!(details.size_on_disk, Some(100_000_u64.next_multiple_of(cluster_size)));
-    assert_eq!(details.short_name.as_deref(), Some("FILE.TXT"));
 }
 
 /// A compressed file takes less space than its size.
@@ -114,14 +113,14 @@ fn short_name_of_a_long_name() {
     }
 }
 
-/// Only names that Windows would keep as they are count as 8.3 names.
+/// A name that is already 8.3 has no separate short name, whatever its case.
 #[test]
-fn names_that_are_short() {
-    for name in ["README", "readme.txt", "12345678.123"] {
-        assert!(is_short_name(name.as_ref()), "{name}");
-    }
-    for name in ["123456789", "a.html", "a.b.c", ".git", "a b.txt", "\u{e9}.txt", "name."] {
-        assert!(!is_short_name(name.as_ref()), "{name}");
+fn short_name_of_a_short_name() {
+    let folder = tempfile::tempdir().unwrap();
+    for name in ["README", "file.txt", "ReadMe.md"] {
+        let path = folder.path().join(name);
+        fs::write(&path, "text").unwrap();
+        assert_eq!(details(&path).unwrap().short_name, None, "{name}");
     }
 }
 
