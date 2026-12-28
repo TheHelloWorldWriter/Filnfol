@@ -10,14 +10,17 @@ use windows::Win32::Graphics::Gdi::{
     GetObjectW, HBITMAP,
 };
 use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::{IImageList, ILD_TRANSPARENT};
 use windows::Win32::UI::Shell::{
     IShellItemImageFactory, SHCreateItemFromParsingName, SHFILEINFOW, SHGFI_SYSICONINDEX,
     SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW, SHGetImageList, SHIL_EXTRALARGE, SHIL_LARGE,
     SIIGBF_ICONONLY,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, ICONINFO};
-use windows::core::{HSTRING, Owned};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetIconInfo, HICON, ICONINFO, IMAGE_ICON, LR_DEFAULTCOLOR, LoadImageW,
+};
+use windows::core::{HSTRING, Owned, PCWSTR};
 
 use crate::win32::{self, Com};
 
@@ -42,6 +45,21 @@ pub fn load(path: &Path, size: u32) -> io::Result<IconPixels> {
     })
 }
 
+/// The icon of the running exe, at exactly `size` pixels.
+pub fn own(size: u32) -> io::Result<IconPixels> {
+    /// The number of the icon in the resources of the exe.
+    const ICON: PCWSTR = PCWSTR(1 as _);
+    let size = size.cast_signed();
+    // SAFETY: the module is the exe itself, and the icon is ours to delete.
+    let icon = unsafe {
+        let module = GetModuleHandleW(None).map_err(win32::io_error)?;
+        let icon = LoadImageW(Some(module.into()), ICON, IMAGE_ICON, size, size, LR_DEFAULTCOLOR)
+            .map_err(win32::io_error)?;
+        Owned::new(HICON(icon.0))
+    };
+    icon_pixels(*icon)
+}
+
 /// The icon of one item. Needs COM.
 fn item_icon(path: &Path, size: u32) -> io::Result<IconPixels> {
     let size = size.cast_signed();
@@ -61,10 +79,9 @@ fn type_icon(path: &Path, is_folder: bool, size: u32) -> io::Result<IconPixels> 
     let name = path.file_name().unwrap_or(path.as_os_str());
     let list = if size <= 32 { SHIL_LARGE } else { SHIL_EXTRALARGE };
     let mut info = SHFILEINFOW::default();
-    let mut parts = ICONINFO::default();
-    // SAFETY: the name ends with a null, `info` is passed with its size, and the icon and both of
-    // its bitmaps are ours to delete.
-    let (color, _mask) = unsafe {
+    // SAFETY: the name ends with a null, `info` is passed with its size, and the icon is ours to
+    // delete.
+    let icon = unsafe {
         SHGetFileInfoW(
             &HSTRING::from(name),
             attributes,
@@ -74,8 +91,17 @@ fn type_icon(path: &Path, is_folder: bool, size: u32) -> io::Result<IconPixels> 
         );
         let images: IImageList = SHGetImageList(list.cast_signed()).map_err(win32::io_error)?;
         let icon = images.GetIcon(info.iIcon, ILD_TRANSPARENT.0).map_err(win32::io_error)?;
-        let icon = Owned::new(icon);
-        GetIconInfo(*icon, &mut parts).map_err(win32::io_error)?;
+        Owned::new(icon)
+    };
+    icon_pixels(*icon)
+}
+
+/// Copies the pixels out of an icon.
+fn icon_pixels(icon: HICON) -> io::Result<IconPixels> {
+    let mut parts = ICONINFO::default();
+    // SAFETY: `parts` outlives the call, and both bitmaps are ours to delete.
+    let (color, _mask) = unsafe {
+        GetIconInfo(icon, &mut parts).map_err(win32::io_error)?;
         (Owned::new(parts.hbmColor), Owned::new(parts.hbmMask))
     };
     pixels(*color)

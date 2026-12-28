@@ -232,7 +232,7 @@ impl Render for DateEditor {
                         .child(look.button("now", dates::SET_TO_NOW).on_click(
                             cx.listener(|this, _, window, cx| this.fill_in_now(window, cx)),
                         ))
-                        .children(self.error.clone().map(|error| notice(error, cx)))
+                        .children(self.error.clone().map(notice))
                         .child(div().flex_1())
                         .child(
                             h_flex()

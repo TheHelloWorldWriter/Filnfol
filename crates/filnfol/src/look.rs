@@ -31,12 +31,14 @@ struct Palette {
     well: u32,
     /// Sunken fields that only show something.
     field: u32,
-    /// What is selected.
+    /// What is selected, and what it takes in the bar of space.
     selection: u32,
-    /// The main part of the bar of space, links and the focus.
-    bar: u32,
+    /// Links and the focus.
+    mark: u32,
     /// The rest of the used space in the bar.
     bar_rest: u32,
+    /// Today in the calendar.
+    today: u32,
     /// The row below the mouse pointer.
     hover: u32,
     /// The lit edges.
@@ -51,21 +53,32 @@ struct Palette {
     sunken_inner: u32,
     /// Frames and separators.
     frame: u32,
-    /// The lines of the tree.
+    /// The lines of the tree, and the scrollbars.
     dots: u32,
+    /// The title bar of an inactive window.
+    title_off: u32,
+    /// The text of an inactive title bar.
+    title_off_ink: u32,
 }
+
+/// The one accent color, the navy of Windows 95: active title bar, selection and bar of space.
+const NAVY: u32 = 0x000080;
+
+/// Text on navy and on grey, in both modes.
+const WHITE: u32 = 0xffffff;
 
 /// Silver.
 const LIGHT: Palette = Palette {
     face: 0xc8cacc,
     ink: 0x000000,
     dim: 0x33373b,
-    off: 0x75797e,
+    off: 0x62666b,
     well: 0xffffff,
     field: 0xd6d8da,
-    selection: 0x000080,
-    bar: 0x000080,
-    bar_rest: 0x9a9ea2,
+    selection: NAVY,
+    mark: NAVY,
+    bar_rest: 0x85898d,
+    today: 0x73777b,
     hover: 0xe9ebed,
     light: 0xffffff,
     raised_outer: 0x7f8387,
@@ -74,9 +87,12 @@ const LIGHT: Palette = Palette {
     sunken_inner: 0xd3d6d8,
     frame: 0x9a9ea2,
     dots: 0x7d8185,
+    title_off: 0x73777b,
+    title_off_ink: 0xffffff,
 };
 
-/// The same surfaces with the light turned down.
+/// The same surfaces with the light turned down. Navy text cannot be read on them, so links and
+/// the focus have the color of text.
 const DARK: Palette = Palette {
     face: 0x3b3f44,
     ink: 0xf0f1f2,
@@ -84,9 +100,10 @@ const DARK: Palette = Palette {
     off: 0x8b9097,
     well: 0x1d1f22,
     field: 0x33373b,
-    selection: 0x2b3fb5,
-    bar: 0x5468dc,
+    selection: NAVY,
+    mark: 0xf0f1f2,
     bar_rest: 0x5c6269,
+    today: 0x5c6269,
     hover: 0x2a2d31,
     light: 0x565b61,
     raised_outer: 0x1c1e21,
@@ -95,6 +112,8 @@ const DARK: Palette = Palette {
     sunken_inner: 0x1a1c1f,
     frame: 0x2a2d31,
     dots: 0x6b7178,
+    title_off: 0x2a2d31,
+    title_off_ink: 0x9a9ea2,
 };
 
 /// The colors and lines to draw with, for one window in the current mode.
@@ -116,8 +135,10 @@ pub struct Look {
     pub selection: Hsla,
     /// Text on `selection`.
     pub selection_ink: Hsla,
-    /// The main part of the bar of space.
+    /// What the selected item takes in the bar of space.
     pub bar: Hsla,
+    /// Links and the focus.
+    mark: Hsla,
     /// The rest of the used space in the bar.
     pub bar_rest: Hsla,
     /// The lines of the tree.
@@ -150,8 +171,9 @@ impl Look {
             well: color(palette.well),
             field: color(palette.field),
             selection: color(palette.selection),
-            selection_ink: color(0xffffff),
-            bar: color(palette.bar),
+            selection_ink: color(WHITE),
+            bar: color(palette.selection),
+            mark: color(palette.mark),
             bar_rest: color(palette.bar_rest),
             dots: color(palette.dots),
             light: color(palette.light),
@@ -238,7 +260,7 @@ impl Look {
     /// `edges` with a mark for the keyboard focus.
     pub fn focused(&self, mut edges: Vec<BoxShadow>) -> Vec<BoxShadow> {
         let width = px((2. * self.line_pixels() + 0.05) / self.scale);
-        edges.push(BoxShadow::new(px(0.), px(0.), self.bar).spread_radius(width).inset());
+        edges.push(BoxShadow::new(px(0.), px(0.), self.mark).spread_radius(width).inset());
         edges
     }
 
@@ -332,7 +354,7 @@ impl Look {
 pub fn sync(window: Option<&mut Window>, cx: &mut App) {
     Theme::sync_system_appearance(window, cx);
     let palette = palette(cx.theme().is_dark());
-    let white = color(0xffffff);
+    let white = color(WHITE);
     Theme::update(cx, |theme| {
         theme.font_family = "Tahoma".into();
         theme.radius = RADIUS;
@@ -345,18 +367,20 @@ pub fn sync(window: Option<&mut Window>, cx: &mut App) {
         theme.input = color(palette.sunken_outer);
         theme.popover = color(palette.well);
         theme.popover_foreground = color(palette.ink);
-        theme.accent = color(palette.dots);
+        theme.accent = color(palette.today);
         theme.accent_foreground = white;
         theme.primary = color(palette.selection);
         theme.primary_foreground = white;
         theme.secondary_hover = color(palette.hover);
-        theme.ring = color(palette.bar);
-        theme.selection = color(palette.bar).opacity(0.35);
+        theme.ring = color(palette.mark);
+        // Navy that lets a dark surface through could not be seen.
+        let opacity = if theme.is_dark() { 1. } else { 0.35 };
+        theme.selection = color(palette.selection).opacity(opacity);
         theme.list_hover = color(palette.hover);
         theme.scrollbar = transparent_black();
-        theme.scrollbar_thumb = color(palette.frame);
-        theme.scrollbar_thumb_hover = color(palette.dots);
-        let link = color(if theme.is_dark() { 0x9aa8ff } else { palette.bar });
+        theme.scrollbar_thumb = color(palette.dots);
+        theme.scrollbar_thumb_hover = color(palette.off);
+        let link = color(palette.mark);
         theme.link = link;
         theme.link_hover = link;
         theme.link_active = link;
@@ -368,6 +392,12 @@ pub fn sync(window: Option<&mut Window>, cx: &mut App) {
     base::Theme::global_mut(cx).resizable.handle = Some(transparent_black());
 }
 
+/// The color of a title bar and of its text, as `0xRRGGBB`.
+pub fn title_bar(is_dark: bool, is_active: bool) -> (u32, u32) {
+    let palette = palette(is_dark);
+    if is_active { (NAVY, WHITE) } else { (palette.title_off, palette.title_off_ink) }
+}
+
 /// The colors of a mode.
 fn palette(is_dark: bool) -> &'static Palette {
     if is_dark { &DARK } else { &LIGHT }
@@ -377,3 +407,7 @@ fn palette(is_dark: bool) -> &'static Palette {
 fn color(hex: u32) -> Hsla {
     rgb(hex).into()
 }
+
+#[cfg(test)]
+#[path = "tests/look_tests.rs"]
+mod tests;

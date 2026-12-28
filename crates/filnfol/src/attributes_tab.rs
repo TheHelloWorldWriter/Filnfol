@@ -154,7 +154,7 @@ impl Render for AttributesTab {
                 .px_4()
                 .gap_3()
                 .child(h_flex().flex_wrap().w(px(300.)).gap_y_3().children(boxes).child(directory))
-                .children(self.error.clone().map(|error| notice(error, cx)))
+                .children(self.error.clone().map(notice))
                 .child(div().flex_1())
                 .child(
                     h_flex().justify_end().child(

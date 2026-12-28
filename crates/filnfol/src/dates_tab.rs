@@ -119,7 +119,7 @@ impl Render for DatesTab {
                 .px_4()
                 .gap_3()
                 .children(rows.into_iter().flatten())
-                .children(self.error.clone().map(|error| notice(error, cx))),
+                .children(self.error.clone().map(notice)),
         )
     }
 }

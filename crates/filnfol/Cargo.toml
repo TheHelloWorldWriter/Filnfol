@@ -27,6 +27,7 @@ windows = { workspace = true, features = ["Win32_Graphics_Dwm", "Win32_UI_Window
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }
+palette.workspace = true
 tempfile.workspace = true
 
 [build-dependencies]

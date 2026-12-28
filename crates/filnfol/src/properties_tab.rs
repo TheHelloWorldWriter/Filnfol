@@ -9,7 +9,7 @@ use filnfol_core::folder_size::FolderTotals;
 use filnfol_core::format;
 use gpui_kit::base::Progress;
 use gpui_kit::component::label::Label;
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Bounds, Context, Div, Entity, FontWeight, Hsla,
@@ -20,6 +20,7 @@ use gpui_kit::{
 
 use crate::errors;
 use crate::folder_count::FolderCount;
+use crate::icons;
 use crate::look::{self, Look};
 use crate::selection::Selection;
 use crate::strings::{self, properties as text};
@@ -390,7 +391,7 @@ impl PropertiesTab {
                 )
             })
             .when(is_counting, |this| this.child(div().text_color(look.dim).child(text::COUNTING)))
-            .children(left_out.into_iter().map(|line| notice(line, cx)))
+            .children(left_out.into_iter().map(notice))
             .into_any_element()
     }
 }
@@ -399,7 +400,7 @@ impl Render for PropertiesTab {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let look = Look::new(window, cx);
         let body = match (&self.details, &self.selection) {
-            (Details::Failed(reason), _) => notice(reason.clone(), cx).into_any_element(),
+            (Details::Failed(reason), _) => notice(reason.clone()).into_any_element(),
             (_, Selection::Drive(_)) => self.render_drive(look),
             (_, Selection::Item { .. }) => self.render_item(look, cx),
         };
@@ -488,17 +489,11 @@ fn space_bar(
 }
 
 /// A line about something that went wrong.
-pub fn notice(text: impl Into<SharedString>, cx: &App) -> impl IntoElement {
+pub fn notice(text: impl Into<SharedString>) -> impl IntoElement {
     h_flex()
         .items_start()
         .gap_2()
-        .child(
-            Icon::new(IconName::TriangleAlert)
-                .small()
-                .flex_none()
-                .mt_0p5()
-                .text_color(cx.theme().warning),
-        )
+        .child(img(icons::WARNING.clone()).flex_none().size_4().mt_0p5())
         .child(div().min_w_0().child(text.into()))
 }
 

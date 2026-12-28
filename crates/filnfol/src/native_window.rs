@@ -8,6 +8,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos,
 };
 
+use crate::look;
+
 /// The handle of a window. Windows in tests have none.
 fn handle(window: &Window) -> Option<HWND> {
     match HasWindowHandle::window_handle(window).ok()?.as_raw() {
@@ -35,19 +37,14 @@ pub fn color_title_bar<V: 'static>(window: &mut Window, cx: &mut Context<V>) {
     cx.observe_window_appearance(window, |_, window, _| paint_title_bar(window)).detach();
 }
 
-/// Navy with white text for the active window, grey for others.
+/// Gives the title bar the colors for the current mode and state.
 fn paint_title_bar(window: &Window) {
     let Some(handle) = handle(window) else {
         return;
     };
     let is_dark =
         matches!(window.appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark);
-    let (caption, text) = match (window.is_window_active(), is_dark) {
-        (true, false) => (0x000080, 0xffffff),
-        (true, true) => (0x10135c, 0xffffff),
-        (false, false) => (0x7d8185, 0xe9ebed),
-        (false, true) => (0x2a2d31, 0x9a9ea2),
-    };
+    let (caption, text) = look::title_bar(is_dark, window.is_window_active());
     for (attribute, color) in [(DWMWA_CAPTION_COLOR, caption), (DWMWA_TEXT_COLOR, text)] {
         let color = color_ref(color);
         // SAFETY: the handle belongs to a window that exists as long as it is borrowed, and the
