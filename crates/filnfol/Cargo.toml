@@ -1,6 +1,6 @@
 [package]
 name = "filnfol"
-description = "Browse a drive and inspect its files and folders."
+description = "Browse a drive and see the size, attributes and dates of your files and folders."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

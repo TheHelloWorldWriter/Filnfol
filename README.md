@@ -7,7 +7,7 @@
 ![GitHub Release](https://img.shields.io/github/v/release/TheHelloWorldWriter/Filnfol?cacheSeconds=3600)
 ![GitHub Downloads](https://img.shields.io/github/downloads/TheHelloWorldWriter/Filnfol/total?cacheSeconds=86400)
 
-Filnfol ("Files 'n' Folders") is a small Windows app for browsing a drive and inspecting its files and folders. Select one, and you see its size, attributes and dates, and how much of the drive it takes. It's a rewrite of Files and Folders, one of the first apps I built in Delphi, back in 1997.
+Filnfol ("Files 'n' Folders") is a small Windows app for browsing a drive and seeing the size, attributes and dates of your files and folders, and how much of the drive they take. It's a rewrite of Files and Folders, one of the first apps I built in Delphi, back in 1997.
 
 <p align="center">
   <img src="docs/images/filnfol-main-window-screenshot.png" width="720" alt="The Filnfol window in silver and navy, with the folders of drive C on the left. The Pictures folder is selected, and the Properties tab shows its size, its size on disk, its share of the drive and what it contains, below a bar with the space it takes">

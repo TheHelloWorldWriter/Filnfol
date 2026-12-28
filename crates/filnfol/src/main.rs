@@ -1,4 +1,4 @@
-//! Filnfol: browse a drive and inspect its files and folders.
+//! Filnfol: browse a drive and see the size, attributes and dates of files and folders.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 

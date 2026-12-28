@@ -35,7 +35,7 @@ struct AboutDialog {
 pub fn open(parent: &Window, cx: &mut App) {
     dialog_window::open(
         strings::ABOUT.into(),
-        size(px(414.), px(298.)),
+        size(px(414.), px(319.)),
         parent,
         cx,
         |window, cx| {
