@@ -9,6 +9,7 @@ Folders 1.0, an app I released for Windows 95 in 1997.
 
 - See how large a folder really is, how much space it takes on the disk, and
   its share of the drive.
+- See the type of a file or folder, and its short MS-DOS name if it has one.
 - See the capacity, free space and clusters of a drive.
 - See and change the attributes of a file or folder: archive, hidden,
   read-only and system.
@@ -58,6 +59,9 @@ More information
 Website: https://www.thehelloworldwriter.com/filnfol/
 Help:    https://www.thehelloworldwriter.com/filnfol/help/
 Source:  https://github.com/TheHelloWorldWriter/Filnfol
+Contact: https://www.thehelloworldwriter.com/contact/
+
+If you find a problem, please tell me through the contact page.
 
 
 License
