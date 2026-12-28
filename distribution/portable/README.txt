@@ -1,9 +1,22 @@
 Filnfol - Portable edition
 ==========================
 
-Filnfol ("Files 'n' Folders") is a small Windows app for browsing a drive
-and inspecting its files and folders: their sizes, attributes and dates. It
-is a rewrite of Files and Folders 1.0, a Windows 95 app from 1997.
+Browse a drive and inspect its files and folders.
+
+Filnfol ("Files 'n' Folders") is a small Windows app that shows what Windows
+knows about your drives, folders and files. It is a rewrite of Files and
+Folders 1.0, an app I released for Windows 95 in 1997.
+
+- See how large a folder really is, how much space it takes on the disk, and
+  its share of the drive.
+- See the capacity, free space and clusters of a drive.
+- See and change the attributes of a file or folder: archive, hidden,
+  read-only and system.
+- See and change the dates when it was created, modified and last accessed.
+- Copy the name, the path or all the details as text.
+
+Filnfol does not open, copy, move or delete your files. It changes only
+attributes and dates, and only when you tell it to.
 
 
 Running Filnfol
@@ -17,10 +30,20 @@ Settings
 --------
 
 This copy keeps its settings in Filnfol.settings.json, beside filnfol.exe,
-so they travel with the folder.
+so they travel with the folder. Put the folder where you can write to, such
+as a USB drive or your Documents folder.
 
 Do not delete Filnfol.settings.json: without it, Filnfol keeps its settings
 in your Windows user profile instead.
+
+
+Updating and removing
+---------------------
+
+To update, replace filnfol.exe with the new one. Keep your own
+Filnfol.settings.json, because the one in the zip file is empty.
+
+To remove Filnfol, close it and delete its folder.
 
 
 System requirements
