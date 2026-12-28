@@ -206,16 +206,6 @@ pub fn local_time_error(error: LocalTimeError) -> &'static str {
     }
 }
 
-/// Used space of a drive, such as `53.7 GB used`.
-pub fn used(size: &str) -> String {
-    format!("{size} used")
-}
-
-/// Free space of a drive, such as `67.3 GB free`.
-pub fn free(size: &str) -> String {
-    format!("{size} free")
-}
-
 /// What a folder or file takes of the drive, such as `0.83% (1.9% of used space)`.
 ///
 /// `None` is a share too small for a number.

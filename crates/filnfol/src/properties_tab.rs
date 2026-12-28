@@ -270,10 +270,8 @@ impl PropertiesTab {
                 text::USED_SPACE,
                 used_part,
                 vec![(used_part, look.bar)],
-                drive.map_or_else(Vec::new, |drive| {
-                    let used = strings::used(&format::short_size(drive.used_bytes()));
-                    let free = strings::free(&format::short_size(drive.free_bytes()));
-                    vec![(look.bar, used.into()), (look.well, free.into())]
+                drive.map_or_else(Vec::new, |_| {
+                    vec![(look.bar, text::USED_SPACE.into()), (look.well, text::FREE_SPACE.into())]
                 }),
                 look,
             ))
