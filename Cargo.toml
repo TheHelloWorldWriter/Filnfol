@@ -5,7 +5,7 @@ members = ["crates/filnfol", "crates/filnfol-core"]
 [workspace.package]
 version = "2.0.0"
 edition = "2024"
-rust-version = "1.100"
+rust-version = "1.101"
 license = "MIT"
 repository = "https://github.com/TheHelloWorldWriter/Filnfol"
 
@@ -31,11 +31,13 @@ undocumented_unsafe_blocks = "warn"
 
 # Small exe first: one window does not need the last bit of speed.
 [profile.release]
-opt-level = "s"
+opt-level = "z"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = "symbols"
+# Keeps the folders of the build PC, and so the user name, out of the exe.
+trim-paths = "object"
 
 # Debug information for our own code only, which makes builds faster.
 [profile.dev.package."*"]
