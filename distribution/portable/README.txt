@@ -1,6 +1,8 @@
 Filnfol - Portable edition
 ==========================
 
+Version {version}
+
 Browse a drive and inspect its files and folders.
 
 Filnfol ("Files 'n' Folders") is a small Windows app that shows what Windows

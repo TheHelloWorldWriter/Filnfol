@@ -1,6 +1,8 @@
 Filnfol
 =======
 
+Version {version}
+
 Browse a drive and inspect its files and folders.
 
 Filnfol ("Files 'n' Folders") is a small Windows app that shows what Windows
@@ -33,7 +35,7 @@ Settings
 Filnfol keeps its settings in Filnfol.settings.json, in your Windows user
 profile:
 
-    %LocalAppData%\Filnfol
+    %LocalAppData%\The Hello World Writer\Filnfol
 
 If Filnfol was installed for all users, each Windows user has their own
 settings.

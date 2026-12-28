@@ -29,7 +29,8 @@ fn a_file_beside_the_exe_means_portable() {
     let exe_folder = tempfile::tempdir().unwrap();
     let profile = Path::new("profile");
     let choose = |profile| Settings::choose_file(Some(exe_folder.path()), profile);
-    assert_eq!(choose(Some(profile)), Some(profile.join("Filnfol").join(FILE_NAME)));
+    let installed = profile.join("The Hello World Writer").join("Filnfol").join(FILE_NAME);
+    assert_eq!(choose(Some(profile)), Some(installed));
     assert_eq!(choose(None), None);
 
     let marker = exe_folder.path().join(FILE_NAME);

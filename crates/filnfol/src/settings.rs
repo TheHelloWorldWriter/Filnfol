@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 
 /// Name of the settings file, the same in both editions.
 const FILE_NAME: &str = "Filnfol.settings.json";
+/// The folder of the publisher in the user's profile.
+const PUBLISHER_FOLDER: &str = "The Hello World Writer";
 
 /// Names of the sort keys in the settings file.
 #[derive(Serialize, Deserialize)]
@@ -89,7 +91,9 @@ impl Settings {
     fn choose_file(exe_folder: Option<&Path>, local_app_data: Option<&Path>) -> Option<PathBuf> {
         let portable =
             exe_folder.map(|folder| folder.join(FILE_NAME)).filter(|file| file.is_file());
-        portable.or_else(|| Some(local_app_data?.join("Filnfol").join(FILE_NAME)))
+        portable.or_else(|| {
+            Some(local_app_data?.join(PUBLISHER_FOLDER).join("Filnfol").join(FILE_NAME))
+        })
     }
 
     /// Reads the settings. A missing or damaged file gives the defaults.

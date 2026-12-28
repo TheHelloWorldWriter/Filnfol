@@ -25,7 +25,7 @@ MinVersion=10.0
 ; For the current user, without administrator rights, unless the user chooses all users.
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-DefaultDirName={autopf}\Filnfol
+DefaultDirName={autopf}\The Hello World Writer\Filnfol
 DisableProgramGroupPage=yes
 LicenseFile={#FilesDir}\LICENSE.txt
 

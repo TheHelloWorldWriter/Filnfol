@@ -15,10 +15,9 @@ Set-StrictMode -Version Latest
 
 $output = Join-Path $PSScriptRoot '..' '..' 'target' 'distribution'
 $files = Join-Path $output 'portable'
-$version = & (Join-Path $PSScriptRoot '..' 'common' 'stage_release.ps1') -Destination $files
+$version = & (Join-Path $PSScriptRoot '..' 'common' 'stage_release.ps1') -Destination $files `
+  -Readme (Join-Path $PSScriptRoot 'README.txt')
 
-# With the line endings of Windows, for older versions of Notepad
-Get-Content (Join-Path $PSScriptRoot 'README.txt') | Set-Content (Join-Path $files 'README.txt')
 # This file beside the exe is what makes the copy portable
 Set-Content (Join-Path $files 'Filnfol.settings.json') '{}' -NoNewline
 
