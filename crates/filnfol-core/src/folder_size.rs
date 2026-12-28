@@ -36,7 +36,7 @@ pub struct FolderTotals {
     pub size_on_disk: u64,
     /// The number of files.
     pub files: u64,
-    /// The number of folders, without the counted folder itself.
+    /// The number of folders, without the counted folder itself and without links to folders.
     pub folders: u64,
     /// Folders that could not be opened, or not read to the end.
     pub unreadable_folders: u64,
@@ -115,14 +115,16 @@ pub fn count(folder: &Path, progress: &CountProgress) -> Option<FolderTotals> {
             };
             match item.kind {
                 Kind::File => {
-                    let size_on_disk = item.size_on_disk(&folder);
+                    let cluster_size =
+                        *cluster_size.get_or_init(|| win32::cluster_size(&folder).unwrap_or(1));
+                    let size_on_disk = win32::own_space(item.allocated(&folder), cluster_size);
                     progress.size.fetch_add(item.size, Relaxed);
                     progress.size_on_disk.fetch_add(size_on_disk, Relaxed);
                     progress.files.fetch_add(1, Relaxed);
                     continue;
                 }
                 Kind::Folder => pending.push(folder.join(&item.name)),
-                Kind::FolderLink => {}
+                Kind::FolderLink => continue,
                 Kind::OnlineOnlyFolder => {
                     progress.online_only_folders.fetch_add(1, Relaxed);
                 }
@@ -147,7 +149,7 @@ enum Kind {
     File,
     /// A folder to enter.
     Folder,
-    /// A junction, a link to a folder or a mounted drive. Not entered.
+    /// A junction, a link to a folder or a mounted drive. Not counted or entered.
     FolderLink,
     /// A folder that would have to be downloaded. Not entered.
     OnlineOnlyFolder,
@@ -188,8 +190,8 @@ struct Item {
 }
 
 impl Item {
-    /// The space the file takes on the disk, given the folder it is in.
-    fn size_on_disk(&self, folder: &Path) -> u64 {
+    /// The space the file system reports for the file, given the folder it is in.
+    fn allocated(&self, folder: &Path) -> u64 {
         // For programs that Windows itself compressed, the folder says 0, but the file knows.
         let may_take_none = FILE_ATTRIBUTE_SPARSE_FILE
             | FILE_ATTRIBUTE_RECALL_ON_OPEN
@@ -206,7 +208,7 @@ type Items<'a> = Box<dyn Iterator<Item = io::Result<Item>> + 'a>;
 
 /// Reads a folder in the best way its file system supports.
 ///
-/// The cluster size is looked up only if needed, and only once per count, because that is slow.
+/// The cluster size is looked up only once per count, because that is slow.
 /// All folders of a count are on the same volume, as links to other volumes are not entered.
 fn read<'a>(
     folder: &Path,

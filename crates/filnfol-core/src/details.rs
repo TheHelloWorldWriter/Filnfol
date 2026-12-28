@@ -67,11 +67,12 @@ fn type_name(path: &Path, is_folder: bool) -> String {
 
 /// The space a file takes on the disk. Needs a verbatim path.
 fn size_on_disk(path: &Path, size: u64) -> u64 {
-    win32::allocation_size(path).unwrap_or_else(|_| {
+    let cluster_size = path.parent().and_then(win32::cluster_size).unwrap_or(1);
+    match win32::allocation_size(path) {
+        Ok(allocated) => win32::own_space(allocated, cluster_size),
         // A few files, such as the page file, cannot be opened even for this.
-        let cluster_size = path.parent().and_then(win32::cluster_size).unwrap_or(1);
-        size.next_multiple_of(cluster_size)
-    })
+        Err(_) => size.next_multiple_of(cluster_size),
+    }
 }
 
 /// The 8.3 name Windows stored beside the name of an item. Needs a verbatim path.

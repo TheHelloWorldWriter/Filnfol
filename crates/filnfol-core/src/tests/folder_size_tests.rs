@@ -66,6 +66,20 @@ fn compressed_program() {
     assert!(totals.size_on_disk > 0 && totals.size_on_disk < 1_000_000, "{totals:?}");
 }
 
+/// Files that NTFS keeps inside its file table take no space of their own.
+#[test]
+fn tiny_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("tiny.txt");
+    fs::write(&path, [1; 100]).unwrap();
+    let allocated = win32::allocation_size(&win32::verbatim(&path)).unwrap();
+    if allocated >= win32::cluster_size(folder.path()).unwrap() {
+        return; // Other file systems give every file a cluster.
+    }
+    let totals = totals(folder.path());
+    assert_eq!((totals.size, totals.size_on_disk), (100, 0));
+}
+
 /// More items than fit in the buffer are all counted, once.
 #[test]
 fn large_folder() {
@@ -77,14 +91,14 @@ fn large_folder() {
     assert_eq!((totals.files, totals.size), (2_000, 2_000));
 }
 
-/// A junction counts as one folder and is not entered, unless it is the folder to count.
+/// A junction is not counted or entered, unless it is the folder to count.
 #[test]
 fn junctions() {
     let folder = sample();
     let link = folder.path().join("link");
     junction(&link, &folder.path().join("outer"));
     let all = totals(folder.path());
-    assert_eq!((all.size, all.files, all.folders), (100_050, 3, 3));
+    assert_eq!((all.size, all.files, all.folders), (100_050, 3, 2));
     let inside = totals(&link);
     assert_eq!((inside.size, inside.files, inside.folders), (50, 2, 1));
 }

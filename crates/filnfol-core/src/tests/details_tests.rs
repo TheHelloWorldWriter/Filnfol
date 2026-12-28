@@ -31,6 +31,19 @@ fn ordinary_file() {
     assert_eq!(details.size_on_disk, Some(100_000_u64.next_multiple_of(cluster_size)));
 }
 
+/// A file that NTFS keeps inside its file table takes no space of its own.
+#[test]
+fn tiny_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("tiny.txt");
+    fs::write(&path, [1; 100]).unwrap();
+    let allocated = win32::allocation_size(&win32::verbatim(&path)).unwrap();
+    if allocated >= win32::cluster_size(folder.path()).unwrap() {
+        return; // Other file systems give every file a cluster.
+    }
+    assert_eq!(details(&path).unwrap().size_on_disk, Some(0));
+}
+
 /// A compressed file takes less space than its size.
 #[test]
 fn compressed_file() {

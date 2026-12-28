@@ -89,6 +89,14 @@ pub fn allocation_size(path: &Path) -> io::Result<u64> {
     Ok(info.AllocationSize.cast_unsigned())
 }
 
+/// The space of its own that a file takes, given the space the file system reports for it.
+///
+/// NTFS keeps tiny files inside its file table, where they take no clusters. Like Explorer, this
+/// says 0 for them.
+pub fn own_space(allocated: u64, cluster_size: u64) -> u64 {
+    if allocated < cluster_size { 0 } else { allocated }
+}
+
 /// Sectors in a cluster and bytes in a sector. Needs the root of a volume.
 pub fn cluster_shape(root: &Path) -> io::Result<(u32, u32)> {
     let (mut sectors_per_cluster, mut bytes_per_sector) = (0, 0);
