@@ -151,10 +151,21 @@ pub mod dates {
 pub mod about {
     /// Heading.
     pub const NAME_AND_VERSION: &str = concat!("Filnfol ", env!("CARGO_PKG_VERSION"));
+    /// Name of the icon of 1997, for screen readers.
+    pub const ORIGINAL_ICON: &str = "Files and Folders 1.0";
     /// What the app is for.
     pub const DESCRIPTION: &str = "Browse a drive and inspect its files and folders.";
+    /// Where the app comes from.
+    pub const HISTORY: &str =
+        "A rewrite of Files and Folders 1.0, a Windows 95 app released on 30 October 1997.";
     /// Copyright notice.
     pub const COPYRIGHT: &str = "© 1997-2026 The Hello World Writer";
+    /// The license of the app.
+    pub const LICENSE: &str = "Free and open source, under the MIT license";
+    /// Opens the page of the app.
+    pub const WEBSITE: &str = "Website";
+    /// Opens the source code of the project.
+    pub const GITHUB: &str = "GitHub";
     /// Closes the dialog.
     pub const OK: &str = "OK";
 }

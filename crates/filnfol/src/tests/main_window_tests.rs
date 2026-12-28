@@ -13,6 +13,7 @@ use gpui_kit::{AnyWindowHandle, TestAppContext};
 use tempfile::TempDir;
 
 use super::*;
+use crate::strings::{self, about};
 
 /// A window that shows a temporary folder as if it were a drive.
 struct Fixture<'a> {
@@ -408,6 +409,21 @@ fn the_window_reacts_after_a_dialog_from_a_menu(cx: &mut TestAppContext) {
     assert!(test.dialog().is_none());
     test.click("zeta.txt");
     test.assert_selected("zeta.txt");
+}
+
+/// A click on the icon in About shows the one of 1997, and another one brings the new one back.
+#[gpui_kit::test]
+fn a_click_on_the_icon_in_about_shows_the_original(cx: &mut TestAppContext) {
+    let mut test = Fixture::new(cx);
+    test.act(|window, cx| crate::about_dialog::open(window, cx));
+    let shows = |test: &mut Fixture, name: &str| {
+        test.act_in_dialog(|window, _| window.find("icon").label() == Some(name))
+    };
+    assert!(shows(&mut test, strings::APP_NAME));
+    test.act_in_dialog(|window, cx| window.click("icon", cx));
+    assert!(shows(&mut test, about::ORIGINAL_ICON));
+    test.act_in_dialog(|window, cx| window.click("icon", cx));
+    assert!(shows(&mut test, strings::APP_NAME));
 }
 
 /// F10 opens the menus, the arrow keys reach a submenu, and Escape goes back one step at a time.

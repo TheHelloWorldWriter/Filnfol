@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/filnfol", "crates/filnfol-core"]
 
 [workspace.package]
-version = "0.1.0"
+version = "2.0.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
@@ -12,7 +12,7 @@ repository = "https://github.com/TheHelloWorldWriter/Filnfol"
 [workspace.dependencies]
 filnfol-core = { path = "crates/filnfol-core" }
 gpui-kit = "=1.1.0"
-image = { version = "0.25", default-features = false }
+image = { version = "0.25", default-features = false, features = ["ico"] }
 jiff = "1.0"
 palette = { version = "0.7", default-features = false, features = ["std"] }
 raw-window-handle = "0.6"

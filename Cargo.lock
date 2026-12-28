@@ -1817,7 +1817,7 @@ dependencies = [
 
 [[package]]
 name = "filnfol"
-version = "0.1.0"
+version = "2.0.0"
 dependencies = [
  "filnfol-core",
  "gpui-kit",
@@ -1834,7 +1834,7 @@ dependencies = [
 
 [[package]]
 name = "filnfol-core"
-version = "0.1.0"
+version = "2.0.0"
 dependencies = [
  "jiff 1.1.1",
  "tempfile",
