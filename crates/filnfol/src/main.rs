@@ -30,7 +30,8 @@ use std::env;
 
 use filnfol_core::drives;
 use gpui_kit::{
-    AppContext as _, TaskExt as _, TitlebarOptions, WindowBounds, WindowOptions, px, size,
+    App, AppContext as _, Bounds, DisplayId, Pixels, TaskExt as _, TitlebarOptions, WindowBounds,
+    WindowOptions, point, px, size,
 };
 
 use crate::main_window::MainWindow;
@@ -53,16 +54,14 @@ fn main() {
         browser::bind_keys(cx);
         look::sync(None, cx);
 
-        let window_size = size(
-            px(settings.window_width.max(MIN_WIDTH)),
-            px(settings.window_height.max(MIN_HEIGHT)),
-        );
-        let mut bounds = WindowBounds::centered(None, window_size, cx);
-        if settings.is_maximized {
-            bounds = WindowBounds::Maximized(bounds.get_bounds());
-        }
+        let (display_id, bounds) = place_window(&settings, cx);
         let options = WindowOptions {
-            window_bounds: Some(bounds),
+            display_id,
+            window_bounds: Some(if settings.is_maximized {
+                WindowBounds::Maximized(bounds)
+            } else {
+                WindowBounds::Windowed(bounds)
+            }),
             window_min_size: Some(size(px(MIN_WIDTH), px(MIN_HEIGHT))),
             titlebar: Some(TitlebarOptions {
                 title: Some(strings::APP_NAME.into()),
@@ -76,6 +75,24 @@ fn main() {
         })
         .detach_and_log_err(cx);
     });
+}
+
+/// The monitor and the place of the window: where it was left, or else the center of the main
+/// monitor.
+fn place_window(settings: &Settings, cx: &App) -> (Option<DisplayId>, Bounds<Pixels>) {
+    let window_size =
+        size(px(settings.window_width.max(MIN_WIDTH)), px(settings.window_height.max(MIN_HEIGHT)));
+    let last_place = settings.window_position.as_ref().and_then(|position| {
+        let bounds = Bounds::new(point(px(position.x), px(position.y)), window_size);
+        // The user must be able to grab the title bar.
+        let title_bar = point(bounds.center().x, bounds.top() + px(16.));
+        let display = cx.displays().into_iter().find(|display| {
+            display.uuid().is_ok_and(|id| id.to_string() == position.monitor)
+                && display.visible_bounds().contains(&title_bar)
+        })?;
+        Some((Some(display.id()), bounds))
+    });
+    last_place.unwrap_or_else(|| (None, Bounds::centered(None, window_size, cx)))
 }
 
 /// The drive the app is on, or the first drive if it runs from a network path.

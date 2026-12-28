@@ -26,7 +26,7 @@ use crate::menu_bar::MenuBar;
 use crate::native_window;
 use crate::properties_tab::PropertiesTab;
 use crate::selection::Selection;
-use crate::settings::Settings;
+use crate::settings::{Settings, WindowPosition};
 use crate::strings::{self, copied, tabs};
 
 /// Space between the panels, and between them and the edges of the window.
@@ -113,7 +113,7 @@ impl MainWindow {
             cx.observe_window_appearance(window, |_, window, cx| {
                 look::sync(Some(window), cx);
             }),
-            cx.observe_window_bounds(window, |this, window, _| this.remember_bounds(window)),
+            cx.observe_window_bounds(window, |this, window, cx| this.remember_bounds(window, cx)),
             cx.on_release(|this, _| this.save_settings()),
             // Without a focus the shortcuts would stop working.
             cx.on_focus_lost(window, |this, window, cx| {
@@ -221,9 +221,10 @@ impl MainWindow {
         }
     }
 
-    /// Changes the settings and updates the menus.
+    /// Changes and saves the settings, and updates the menus.
     fn change_settings(&mut self, change: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
         change(&mut self.settings);
+        self.save_settings();
         let menus = actions::menus(&self.settings);
         self.menu_bar.update(cx, |menu_bar, cx| menu_bar.set_menus(menus, cx));
     }
@@ -235,16 +236,22 @@ impl MainWindow {
         self.browser.update(cx, |browser, cx| browser.set_order(order, cx));
     }
 
-    /// Notes the size of the window for the next run.
-    fn remember_bounds(&mut self, window: &Window) {
+    /// Notes the size and place of the window for the next run.
+    fn remember_bounds(&mut self, window: &Window, cx: &App) {
         let bounds = window.window_bounds();
         self.settings.is_maximized = matches!(bounds, WindowBounds::Maximized(_));
-        let size = bounds.get_bounds().size;
-        self.settings.window_width = size.width.into();
-        self.settings.window_height = size.height.into();
+        let bounds = bounds.get_bounds();
+        self.settings.window_width = bounds.size.width.into();
+        self.settings.window_height = bounds.size.height.into();
+        let monitor = window.display(cx).and_then(|display| display.uuid().ok());
+        self.settings.window_position = monitor.map(|id| WindowPosition {
+            x: bounds.origin.x.into(),
+            y: bounds.origin.y.into(),
+            monitor: id.to_string(),
+        });
     }
 
-    /// Saves the settings. The app is closing then, so a failure only means defaults next time.
+    /// Saves the settings. A failure is ignored, so that the app also runs from a read-only folder.
     fn save_settings(&self) {
         if let Some(file) = &self.settings_file {
             self.settings.save(file).ok();

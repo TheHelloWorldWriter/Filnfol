@@ -503,6 +503,18 @@ fn keys_operate_the_menus(cx: &mut TestAppContext) {
     test.assert_selected("empty");
 }
 
+/// A choice is saved at once, not only when the app closes.
+#[gpui_kit::test]
+fn choices_are_saved_at_once(cx: &mut TestAppContext) {
+    let mut test = Fixture::new(cx);
+    let file = test.root.path().join("settings.json");
+    test.update(|view, window, cx| {
+        view.settings_file = Some(file.clone());
+        view.on_toggle_icon(&ToggleIcon, window, cx);
+    });
+    assert!(!Settings::load(&file).show_icon);
+}
+
 /// The status bar explains what is highlighted in the menus, and then shows the path again.
 #[gpui_kit::test]
 fn the_status_bar_explains_the_menus(cx: &mut TestAppContext) {
