@@ -163,7 +163,7 @@ pub mod properties {
     /// The 8.3 name, shown only when it is separate from the name.
     pub const SHORT_NAME: &str = "MS-DOS name";
     /// Starts the count of one folder.
-    pub const COMPUTE_SIZE: &str = "Compute size";
+    pub const COMPUTE_SIZE: &str = "Compute Size";
     /// Shown while the count runs.
     pub const COUNTING: &str = "Counting…";
 }
@@ -249,9 +249,9 @@ pub fn date_kind(kind: TimeKind) -> &'static str {
 /// The title of the dialog that changes a date.
 pub fn change_date_title(kind: TimeKind) -> &'static str {
     match kind {
-        TimeKind::Created => "Change created date",
-        TimeKind::Modified => "Change modified date",
-        TimeKind::Accessed => "Change accessed date",
+        TimeKind::Created => "Change Created Date",
+        TimeKind::Modified => "Change Modified Date",
+        TimeKind::Accessed => "Change Accessed Date",
     }
 }
 
