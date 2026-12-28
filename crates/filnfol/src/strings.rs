@@ -11,8 +11,6 @@ use filnfol_core::times::{LocalTimeError, TimeKind};
 pub const APP_NAME: &str = "Filnfol";
 /// Opens the About dialog, and is its title.
 pub const ABOUT: &str = "About Filnfol";
-/// Opens the source code of the project.
-pub const ON_GITHUB: &str = "Filnfol on GitHub";
 
 /// The menus.
 pub mod menu {
@@ -33,7 +31,7 @@ pub mod menu {
     /// Title of the menu for what is shown and how.
     pub const VIEW: &str = "View";
     /// Selects the drive itself.
-    pub const DRIVE_PROPERTIES: &str = "Drive Properties";
+    pub const DRIVE_INFO: &str = "Drive Info";
     /// Reads everything again.
     pub const REFRESH: &str = "Refresh";
     /// Title of the submenu with the sort orders.
@@ -51,14 +49,48 @@ pub mod menu {
     /// Option.
     pub const SHOW_ICON: &str = "Show Icon";
     /// Option.
-    pub const CALCULATE_FOLDER_SIZES: &str = "Calculate Folder Sizes";
+    pub const COMPUTE_FOLDER_SIZE: &str = "Compute Folder Size";
     /// Option.
     pub const ALWAYS_ON_TOP: &str = "Always on Top";
 
     /// Title of the last menu.
     pub const HELP: &str = "Help";
     /// Opens the online help.
-    pub const APP_HELP: &str = "Filnfol Help";
+    pub const HELP_TOPICS: &str = "Help Topics";
+    /// Opens the source code of the project.
+    pub const SOURCE_CODE: &str = "Source Code on GitHub";
+}
+
+/// What the status bar says about a menu, submenu or command while it is highlighted.
+pub fn menu_hint(name: &str) -> Option<&'static str> {
+    Some(match name {
+        menu::FILE => "Contains the Exit command.",
+        menu::EXIT => "Exits the program.",
+
+        menu::EDIT => "Contains commands for copying information as text.",
+        menu::COPY_NAME => "Copies the name of the selected item.",
+        menu::COPY_PATH => "Copies the full path of the selected item.",
+        menu::COPY_DETAILS => "Copies all details of the selected item.",
+
+        menu::VIEW => "Contains commands for customizing the main window.",
+        menu::DRIVE_INFO => "Shows current drive information.",
+        menu::REFRESH => "Reads the drives and the open folders again.",
+        menu::SORT_BY => "Contains commands for changing the sort order in the tree.",
+        menu::NAME => "Sorts items alphabetically by name.",
+        menu::TYPE => "Sorts items by type.",
+        menu::DATE_MODIFIED => "Sorts items by the date they were modified.",
+        menu::ASCENDING => "Sorts items in ascending order.",
+        menu::DESCENDING => "Sorts items in descending order.",
+        menu::SHOW_ICON => "Shows the icon of the selected item.",
+        menu::COMPUTE_FOLDER_SIZE => "Computes the size of a folder when it is selected.",
+        menu::ALWAYS_ON_TOP => "Always keeps this window in the foreground.",
+
+        menu::HELP => "Contains commands for displaying help.",
+        menu::HELP_TOPICS => "Opens the help in the browser.",
+        menu::SOURCE_CODE => "Opens the source code of the program in the browser.",
+        ABOUT => "Displays program information, version and copyright.",
+        _ => return None,
+    })
 }
 
 /// The titles of the tabs.
@@ -131,7 +163,7 @@ pub mod properties {
     /// The 8.3 name, shown only when it is separate from the name.
     pub const SHORT_NAME: &str = "MS-DOS name";
     /// Starts the count of one folder.
-    pub const CALCULATE_SIZE: &str = "Calculate size";
+    pub const COMPUTE_SIZE: &str = "Compute size";
     /// Shown while the count runs.
     pub const COUNTING: &str = "Counting…";
 }

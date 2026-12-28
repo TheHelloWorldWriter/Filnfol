@@ -104,6 +104,22 @@ impl MenuBar {
         self.interrupted.as_ref() == Some(focus)
     }
 
+    /// The name of the highlighted item, or of the open menu if no item is highlighted.
+    pub fn highlighted_name(&self) -> Option<SharedString> {
+        let open = self.open?;
+        let menu = &self.menus[open.menu];
+        let inner = open.submenu.flatten().zip(self.submenu_items(open));
+        let item = match inner {
+            Some((item, items)) => items.get(item),
+            None => open.item.and_then(|item| menu.items.get(item)),
+        };
+        Some(match item {
+            Some(OwnedMenuItem::Action { name, .. }) => name.clone().into(),
+            Some(OwnedMenuItem::Submenu(submenu)) => submenu.name.clone(),
+            _ => menu.name.clone(),
+        })
+    }
+
     /// Opens a menu or changes what is highlighted.
     fn show(&mut self, open: OpenMenu, window: &mut Window, cx: &mut Context<Self>) {
         if self.open.is_none() {

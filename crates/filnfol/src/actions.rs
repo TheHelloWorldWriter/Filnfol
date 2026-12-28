@@ -86,7 +86,7 @@ pub fn menus(settings: &Settings) -> Vec<OwnedMenu> {
             MenuItem::action(menu::COPY_DETAILS, CopyDetails),
         ]),
         Menu::new(menu::VIEW).items([
-            MenuItem::action(menu::DRIVE_PROPERTIES, ShowDrive),
+            MenuItem::action(menu::DRIVE_INFO, ShowDrive),
             MenuItem::action(menu::REFRESH, Refresh),
             MenuItem::separator(),
             MenuItem::submenu(Menu::new(menu::SORT_BY).items([
@@ -99,14 +99,14 @@ pub fn menus(settings: &Settings) -> Vec<OwnedMenu> {
             ])),
             MenuItem::separator(),
             MenuItem::action(menu::SHOW_ICON, ToggleIcon).checked(settings.show_icon),
-            MenuItem::action(menu::CALCULATE_FOLDER_SIZES, ToggleFolderSizes)
+            MenuItem::action(menu::COMPUTE_FOLDER_SIZE, ToggleFolderSizes)
                 .checked(settings.calculate_folder_sizes),
             MenuItem::action(menu::ALWAYS_ON_TOP, ToggleAlwaysOnTop)
                 .checked(settings.always_on_top),
         ]),
         Menu::new(menu::HELP).items([
-            MenuItem::action(menu::APP_HELP, OpenHelp),
-            MenuItem::action(strings::ON_GITHUB, OpenGitHub),
+            MenuItem::action(menu::HELP_TOPICS, OpenHelp),
+            MenuItem::action(menu::SOURCE_CODE, OpenGitHub),
             MenuItem::separator(),
             MenuItem::action(strings::ABOUT, ShowAbout),
         ]),

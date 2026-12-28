@@ -169,8 +169,13 @@ impl MainWindow {
         }
     }
 
-    /// The path of the selection, or the name and kind of a drive.
+    /// The hint for the open menu, or else the path of the selection or the name and kind of a
+    /// drive.
     fn status(&self, cx: &App) -> SharedString {
+        let highlighted = self.menu_bar.read(cx).highlighted_name();
+        if let Some(hint) = highlighted.and_then(|name| strings::menu_hint(&name)) {
+            return hint.into();
+        }
         match &self.selection {
             Selection::Drive(_) => {
                 let drive = self.browser.read(cx).drive();

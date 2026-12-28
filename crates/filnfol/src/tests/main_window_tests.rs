@@ -489,7 +489,7 @@ fn keys_operate_the_menus(cx: &mut TestAppContext) {
     test.click("docs");
     test.press(&["f10"]);
     assert!(test.has_control("popup-menu"));
-    // View, then past Drive Properties and Refresh to Sort By.
+    // View, then past Drive Info and Refresh to Sort By.
     test.press(&["right", "right", "down", "down", "right"]);
     assert!(test.has_control("submenu"));
     test.press(&["escape"]);
@@ -501,6 +501,41 @@ fn keys_operate_the_menus(cx: &mut TestAppContext) {
     // The tree has the focus again.
     test.press(&["f10", "escape", "down"]);
     test.assert_selected("empty");
+}
+
+/// The status bar explains what is highlighted in the menus, and then shows the path again.
+#[gpui_kit::test]
+fn the_status_bar_explains_the_menus(cx: &mut TestAppContext) {
+    let mut test = Fixture::new(cx);
+    test.click("docs");
+    let status = |test: &mut Fixture| test.update(|view, _, cx| view.status(cx));
+    let path = status(&mut test);
+    test.act(|window, cx| window.click(("menu", 2usize), cx));
+    assert_eq!(status(&mut test), "Contains commands for customizing the main window.");
+    test.press(&["down"]);
+    assert_eq!(status(&mut test), "Shows current drive information.");
+    test.press(&["down", "down", "right", "down"]);
+    assert_eq!(status(&mut test), "Sorts items by type.");
+    test.press(&["escape", "escape"]);
+    assert_eq!(status(&mut test), path);
+}
+
+/// Every menu, submenu and command has a hint.
+#[test]
+fn all_menus_have_hints() {
+    fn check(menu: &gpui_kit::OwnedMenu) {
+        assert!(strings::menu_hint(&menu.name).is_some(), "{}", menu.name);
+        for item in &menu.items {
+            match item {
+                gpui_kit::OwnedMenuItem::Submenu(submenu) => check(submenu),
+                gpui_kit::OwnedMenuItem::Action { name, .. } => {
+                    assert!(strings::menu_hint(name).is_some(), "{name}");
+                }
+                _ => {}
+            }
+        }
+    }
+    actions::menus(&Settings::default()).iter().for_each(check);
 }
 
 /// A click next to an open menu closes it and does nothing else.

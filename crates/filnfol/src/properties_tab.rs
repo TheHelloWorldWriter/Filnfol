@@ -441,7 +441,7 @@ impl PropertiesTab {
             .when(self.selection.is_folder() && self.count.is_none(), |this| {
                 this.child(
                     h_flex().child(
-                        look.button("calculate-size", text::CALCULATE_SIZE)
+                        look.button("compute-size", text::COMPUTE_SIZE)
                             .on_click(cx.listener(|this, _, _, cx| this.start_count(cx))),
                     ),
                 )
