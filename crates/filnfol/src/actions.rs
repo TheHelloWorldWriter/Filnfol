@@ -11,6 +11,12 @@ actions!(
     [
         /// Closes the app.
         Exit,
+        /// Copies the name of the selection.
+        CopyName,
+        /// Copies the full path of the selection.
+        CopyPath,
+        /// Copies everything known about the selection as text.
+        CopyDetails,
         /// Shows the properties of the drive instead of the selected item.
         ShowDrive,
         /// Reads everything shown again.
@@ -52,6 +58,7 @@ pub struct SortDescending(pub bool);
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("alt-f4", Exit, None),
+        KeyBinding::new("ctrl-shift-c", CopyPath, None),
         KeyBinding::new("ctrl-d", ShowDrive, None),
         KeyBinding::new("f1", OpenHelp, None),
         KeyBinding::new("f5", Refresh, None),
@@ -73,6 +80,11 @@ pub fn menus(settings: &Settings) -> Vec<OwnedMenu> {
     };
     let menus = [
         Menu::new(menu::FILE).items([MenuItem::action(menu::EXIT, Exit)]),
+        Menu::new(menu::EDIT).items([
+            MenuItem::action(menu::COPY_NAME, CopyName),
+            MenuItem::action(menu::COPY_PATH, CopyPath),
+            MenuItem::action(menu::COPY_DETAILS, CopyDetails),
+        ]),
         Menu::new(menu::VIEW).items([
             MenuItem::action(menu::DRIVE_PROPERTIES, ShowDrive),
             MenuItem::action(menu::REFRESH, Refresh),

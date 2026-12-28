@@ -21,7 +21,16 @@ pub mod menu {
     /// Closes the app.
     pub const EXIT: &str = "Exit";
 
-    /// Title of the second menu.
+    /// Title of the menu for copying.
+    pub const EDIT: &str = "Edit";
+    /// Copies the name of the selection.
+    pub const COPY_NAME: &str = "Copy Name";
+    /// Copies the full path of the selection.
+    pub const COPY_PATH: &str = "Copy Path";
+    /// Copies everything known about the selection.
+    pub const COPY_DETAILS: &str = "Copy Details";
+
+    /// Title of the menu for what is shown and how.
     pub const VIEW: &str = "View";
     /// Selects the drive itself.
     pub const DRIVE_PROPERTIES: &str = "Drive Properties";
@@ -60,6 +69,20 @@ pub mod tabs {
     pub const ATTRIBUTES: &str = "Attributes";
     /// The third tab.
     pub const DATES: &str = "Dates";
+}
+
+/// Names in the copied details, besides those on the tabs.
+pub mod copied {
+    /// The name of the selection.
+    pub const NAME: &str = "Name";
+    /// Its full path.
+    pub const PATH: &str = "Path";
+    /// Its type, or the kind and file system of a drive.
+    pub const TYPE: &str = "Type";
+    /// The attributes that are set.
+    pub const ATTRIBUTES: &str = "Attributes";
+    /// Stands for the attributes when none is set.
+    pub const NO_ATTRIBUTES: &str = "None";
 }
 
 /// The left panel.
@@ -224,6 +247,16 @@ pub fn share(of_drive: Option<String>, of_used: Option<String>) -> String {
         Some(of_used) => format!("{of_drive} ({of_used} of used space)"),
         None => of_drive,
     }
+}
+
+/// A line of the copied details, such as `Size: 5 bytes`.
+pub fn copied_detail(name: &str, value: &str) -> String {
+    format!("{name}: {value}")
+}
+
+/// A copied figure of a folder that is still being counted.
+pub fn not_final(value: &str) -> String {
+    format!("{value}, still counting")
 }
 
 /// Counted files and folders, such as `2,092 files, 114 folders`.

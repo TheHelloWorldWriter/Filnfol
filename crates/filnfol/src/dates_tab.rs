@@ -72,6 +72,16 @@ impl DatesTab {
         .detach();
     }
 
+    /// The dates with their names, once they are read.
+    pub fn rows(&self) -> Option<[(TimeKind, String); 3]> {
+        self.times.map(|times| {
+            KINDS.map(|kind| {
+                let value = times.get(kind).and_then(format::date_time);
+                (kind, value.unwrap_or_else(|| dates::NOT_RECORDED.to_owned()))
+            })
+        })
+    }
+
     /// Opens the dialog that changes one of the dates.
     fn change(&mut self, kind: TimeKind, window: &mut Window, cx: &mut Context<Self>) {
         if let (Some(path), Some(times)) = (self.path.clone(), self.times) {
@@ -83,12 +93,8 @@ impl DatesTab {
 impl Render for DatesTab {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let look = Look::new(window, cx);
-        let rows = self.times.map(|times| {
-            KINDS.map(|kind| {
-                let value = times
-                    .get(kind)
-                    .and_then(format::date_time)
-                    .unwrap_or_else(|| dates::NOT_RECORDED.to_owned());
+        let rows = self.rows().map(|rows| {
+            rows.map(|(kind, value)| {
                 let name = strings::date_kind(kind);
                 let field = div()
                     .flex_1()

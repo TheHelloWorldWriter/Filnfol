@@ -23,7 +23,7 @@ use crate::folder_count::FolderCount;
 use crate::icons;
 use crate::look::{self, Look};
 use crate::selection::Selection;
-use crate::strings::{self, properties as text};
+use crate::strings::{self, copied, properties as text};
 use crate::windows_icon;
 
 /// Width and height of the Windows icon.
@@ -31,6 +31,9 @@ const ICON_SIZE: Pixels = px(48.);
 
 /// Height of a line with a name and a value.
 const LINE_HEIGHT: Pixels = px(24.);
+
+/// A name and its value, which is `None` while it is not known.
+type Row = (&'static str, Option<String>);
 
 /// What has been read about the selection.
 enum Details {
@@ -253,15 +256,134 @@ impl PropertiesTab {
             })
     }
 
-    /// The figures of a drive.
-    fn render_drive(&self, look: Look) -> AnyElement {
-        let drive = match &self.details {
+    /// Everything the tab tells about the selection, for copying. What is not known is left out.
+    pub fn copied_rows(&self, cx: &App) -> Vec<(&'static str, String)> {
+        let kind = Some(self.kind().to_string()).filter(|kind| !kind.is_empty());
+        let mut rows = vec![
+            (copied::NAME, Some(self.name.to_string())),
+            (copied::PATH, Some(self.selection.path().to_string_lossy().into_owned())),
+            (copied::TYPE, kind),
+        ];
+        if self.selection.item_path().is_none() {
+            rows.extend(self.drive_space_rows());
+            rows.extend(self.cluster_rows());
+        } else {
+            let is_counting = self.is_counting(cx);
+            rows.extend(self.space_rows(cx).into_iter().map(|(name, value)| {
+                (
+                    name,
+                    value.map(|value| if is_counting { strings::not_final(&value) } else { value }),
+                )
+            }));
+            rows.extend(self.short_name_row());
+        }
+        rows.into_iter().filter_map(|(name, value)| Some((name, value?))).collect()
+    }
+
+    /// What the figures of the selected folder do not include, one line per reason.
+    pub fn left_out(&self, cx: &App) -> Vec<String> {
+        self.totals(cx).map(left_out).unwrap_or_default()
+    }
+
+    /// The drive, if one is selected and it has been read.
+    fn drive_details(&self) -> Option<&DriveDetails> {
+        match &self.details {
             Details::Drive(drive) => Some(drive),
             _ => None,
-        };
+        }
+    }
+
+    /// The folder or file, if one is selected and it has been read.
+    fn item_details(&self) -> Option<&ItemDetails> {
+        match &self.details {
+            Details::Item(item) => Some(item),
+            _ => None,
+        }
+    }
+
+    /// The totals of the selected folder so far, if it was or is being counted.
+    fn totals(&self, cx: &App) -> Option<FolderTotals> {
+        self.count.as_ref().map(|count| count.read(cx).totals())
+    }
+
+    /// Whether the totals can still change.
+    fn is_counting(&self, cx: &App) -> bool {
+        self.count.as_ref().is_some_and(|count| !count.read(cx).is_finished())
+    }
+
+    /// The space of a drive.
+    fn drive_space_rows(&self) -> [Row; 3] {
+        let drive = self.drive_details();
         let size = |value: fn(&DriveDetails) -> u64| drive.map(|drive| format::size(value(drive)));
+        [
+            (text::CAPACITY, size(DriveDetails::total_bytes)),
+            (text::USED_SPACE, size(DriveDetails::used_bytes)),
+            (text::FREE_SPACE, size(DriveDetails::free_bytes)),
+        ]
+    }
+
+    /// The cluster figures of a drive.
+    fn cluster_rows(&self) -> [Row; 5] {
+        let drive = self.drive_details();
         let number =
             |value: fn(&DriveDetails) -> u64| drive.map(|drive| format::number(value(drive)));
+        [
+            (text::SECTORS_PER_CLUSTER, number(|drive| drive.sectors_per_cluster.into())),
+            (text::BYTES_PER_SECTOR, number(|drive| drive.bytes_per_sector.into())),
+            (text::BYTES_PER_CLUSTER, number(DriveDetails::bytes_per_cluster)),
+            (text::TOTAL_CLUSTERS, number(|drive| drive.total_clusters)),
+            (text::FREE_CLUSTERS, number(|drive| drive.free_clusters)),
+        ]
+    }
+
+    /// The space a folder or file takes on disk, as far as it is known.
+    fn size_on_disk(&self, cx: &App) -> Option<u64> {
+        if self.selection.is_folder() {
+            self.totals(cx).map(|totals| totals.size_on_disk)
+        } else {
+            self.item_details()?.size_on_disk
+        }
+    }
+
+    /// The figures of a folder or file.
+    fn space_rows(&self, cx: &App) -> Vec<Row> {
+        let totals = self.totals(cx);
+        let size = if self.selection.is_folder() {
+            totals.map(|totals| totals.size)
+        } else {
+            self.item_details().and_then(|item| item.size)
+        };
+        let size_on_disk = self.size_on_disk(cx);
+        let mut rows = vec![
+            (text::SIZE, size.map(format::size)),
+            (text::SIZE_ON_DISK, size_on_disk.map(format::size)),
+            (text::SHARE_OF_DRIVE, self.share(size_on_disk)),
+        ];
+        if self.selection.is_folder() {
+            let contents =
+                totals.map(|totals| strings::files_and_folders(totals.files, totals.folders));
+            rows.push((text::CONTAINS, contents));
+        }
+        rows
+    }
+
+    /// The MS-DOS name. Many drives store none, so the row is there only when it says something.
+    fn short_name_row(&self) -> Option<Row> {
+        let name = self.item_details()?.short_name.clone()?;
+        Some((text::SHORT_NAME, Some(name)))
+    }
+
+    /// What a folder or file of this size takes of its drive.
+    fn share(&self, size: Option<u64>) -> Option<String> {
+        let (_, drive) = self.drive.as_ref()?;
+        let (used, total) = (drive.used_bytes(), drive.total_bytes());
+        let size = size?.min(used);
+        Some(strings::share(format::percent(size, total), format::percent(size, used)))
+    }
+
+    /// The figures of a drive.
+    fn render_drive(&self, look: Look) -> AnyElement {
+        let drive = self.drive_details();
         let (used, total) = drive.map_or((0, 0), |drive| (drive.used_bytes(), drive.total_bytes()));
         let used_part = part(used, total);
 
@@ -276,32 +398,15 @@ impl PropertiesTab {
                 }),
                 look,
             ))
-            .child(values(
-                look,
-                [
-                    (text::CAPACITY, size(DriveDetails::total_bytes)),
-                    (text::USED_SPACE, size(DriveDetails::used_bytes)),
-                    (text::FREE_SPACE, size(DriveDetails::free_bytes)),
-                ],
-            ))
-            .child(values(
-                look,
-                [
-                    (text::SECTORS_PER_CLUSTER, number(|drive| drive.sectors_per_cluster.into())),
-                    (text::BYTES_PER_SECTOR, number(|drive| drive.bytes_per_sector.into())),
-                    (text::BYTES_PER_CLUSTER, number(DriveDetails::bytes_per_cluster)),
-                    (text::TOTAL_CLUSTERS, number(|drive| drive.total_clusters)),
-                    (text::FREE_CLUSTERS, number(|drive| drive.free_clusters)),
-                ],
-            ))
+            .child(values(look, self.drive_space_rows()))
+            .child(values(look, self.cluster_rows()))
             .into_any_element()
     }
 
-    /// The space of the whole drive, with what the folder or file takes of it, and its share as
-    /// text.
+    /// The space of the whole drive, with what the folder or file takes of it.
     ///
     /// `size` is `None` while it is not known.
-    fn render_share(&self, size: Option<u64>, look: Look) -> (Div, Option<String>) {
+    fn render_share(&self, size: Option<u64>, look: Look) -> Div {
         let drive = self.drive.as_ref().map(|(_, drive)| drive);
         let (used, total) = drive.map_or((0, 0), |drive| (drive.used_bytes(), drive.total_bytes()));
         // Files with several hard links count each time, so a folder can seem larger than that.
@@ -318,71 +423,22 @@ impl PropertiesTab {
             }
             legend.push((look.well, text::FREE_SPACE.into()));
         }
-        let bar = space_bar(
+        space_bar(
             text::SHARE_OF_DRIVE,
             item_part,
             vec![(part(used, total), look.bar_rest), (item_part, look.bar)],
             legend,
             look,
-        );
-        let share = size
-            .map(|size| strings::share(format::percent(size, total), format::percent(size, used)));
-        (bar, share)
+        )
     }
 
     /// The figures of a folder or file.
     fn render_item(&self, look: Look, cx: &mut Context<Self>) -> AnyElement {
-        let item = match &self.details {
-            Details::Item(item) => Some(item),
-            _ => None,
-        };
-        // Many drives store no short names, so the row is there only when it says something.
-        let short_name = item
-            .and_then(|item| item.short_name.clone())
-            .map(|name| (text::SHORT_NAME, Some(name)));
-        if !self.selection.is_folder() {
-            let size = |bytes: Option<u64>| bytes.map(format::size);
-            let (bar, share) = self.render_share(item.and_then(|item| item.size_on_disk), look);
-            return v_flex()
-                .gap_2()
-                .child(bar)
-                .child(values(
-                    look,
-                    [
-                        (text::SIZE, item.and_then(|item| size(item.size))),
-                        (text::SIZE_ON_DISK, item.and_then(|item| size(item.size_on_disk))),
-                        (text::SHARE_OF_DRIVE, share),
-                    ]
-                    .into_iter()
-                    .chain(short_name),
-                ))
-                .into_any_element();
-        }
-
-        let count = self.count.as_ref().map(|count| count.read(cx));
-        let totals = count.map(FolderCount::totals);
-        let is_counting = count.is_some_and(|count| !count.is_finished());
-        let left_out = totals.map(left_out).unwrap_or_default();
-        let (bar, share) = self.render_share(totals.map(|totals| totals.size_on_disk), look);
         v_flex()
             .gap_2()
-            .child(bar)
-            .child(values(
-                look,
-                [
-                    (text::SIZE, totals.map(|totals| format::size(totals.size))),
-                    (text::SIZE_ON_DISK, totals.map(|totals| format::size(totals.size_on_disk))),
-                    (text::SHARE_OF_DRIVE, share),
-                    (
-                        text::CONTAINS,
-                        totals
-                            .map(|totals| strings::files_and_folders(totals.files, totals.folders)),
-                    ),
-                ]
-                .into_iter()
-                .chain(short_name),
-            ))
-            .when(self.count.is_none(), |this| {
+            .child(self.render_share(self.size_on_disk(cx), look))
+            .child(values(look, self.space_rows(cx).into_iter().chain(self.short_name_row())))
+            .when(self.selection.is_folder() && self.count.is_none(), |this| {
                 this.child(
                     h_flex().child(
                         look.button("calculate-size", text::CALCULATE_SIZE)
@@ -390,8 +446,10 @@ impl PropertiesTab {
                     ),
                 )
             })
-            .when(is_counting, |this| this.child(div().text_color(look.dim).child(text::COUNTING)))
-            .children(left_out.into_iter().map(notice))
+            .when(self.is_counting(cx), |this| {
+                this.child(div().text_color(look.dim).child(text::COUNTING))
+            })
+            .children(self.left_out(cx).into_iter().map(notice))
             .into_any_element()
     }
 }
@@ -413,7 +471,7 @@ impl Render for PropertiesTab {
 }
 
 /// A list of names and values. The values can be selected and copied.
-fn values(look: Look, rows: impl IntoIterator<Item = (&'static str, Option<String>)>) -> Div {
+fn values(look: Look, rows: impl IntoIterator<Item = Row>) -> Div {
     v_flex().line_height(LINE_HEIGHT).children(rows.into_iter().map(|(name, value)| {
         h_flex()
             .items_start()
@@ -497,7 +555,7 @@ pub fn notice(text: impl Into<SharedString>) -> impl IntoElement {
         .child(div().min_w_0().child(text.into()))
 }
 
-/// What the totals do not include, one line per reason.
+/// What `totals` do not include, one line per reason.
 fn left_out(totals: FolderTotals) -> Vec<String> {
     let mut lines = Vec::new();
     if totals.unreadable_folders > 0 {

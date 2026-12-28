@@ -12,7 +12,7 @@ use gpui_kit::{
 use crate::errors;
 use crate::look::Look;
 use crate::properties_tab::notice;
-use crate::strings::attributes as text;
+use crate::strings::{attributes as text, copied};
 
 /// Gives access to one attribute.
 type Field = fn(&mut Attributes) -> &mut bool;
@@ -70,6 +70,21 @@ impl AttributesTab {
             self.run(move || attributes::read(&path), cx);
         }
         cx.notify();
+    }
+
+    /// The names of the attributes that are set on the folder or file, once they are read.
+    ///
+    /// Changes that are not applied do not count.
+    pub fn summary(&self) -> Option<String> {
+        let mut saved = self.saved?;
+        let mut names: Vec<_> = CHANGEABLE
+            .into_iter()
+            .filter_map(|(name, field)| field(&mut saved).then_some(name))
+            .collect();
+        if saved.directory {
+            names.push(text::DIRECTORY);
+        }
+        Some(if names.is_empty() { copied::NO_ATTRIBUTES.to_owned() } else { names.join(", ") })
     }
 
     /// Whether the check boxes differ from the folder or file.

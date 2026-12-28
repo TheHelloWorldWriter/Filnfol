@@ -17,6 +17,27 @@ impl PropertiesTab {
     }
 }
 
+/// Copied figures of a folder say that they are not final while it is counted.
+#[gpui_kit::test]
+fn copied_figures_say_when_they_are_not_final(cx: &mut gpui_kit::TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(folder.path().join("a.txt"), "12345").unwrap();
+    let tab = cx.new(|_| PropertiesTab::new(true, true));
+    tab.update(cx, |tab, cx| {
+        tab.selection = Selection::Item { path: folder.path().to_owned(), is_folder: true };
+        tab.start_count(cx);
+    });
+    let size = |cx: &mut gpui_kit::TestAppContext| {
+        tab.read_with(cx, |tab, cx| {
+            let rows = tab.copied_rows(cx);
+            rows.into_iter().find(|(name, _)| *name == text::SIZE).unwrap().1
+        })
+    };
+    assert_eq!(size(cx), "0 bytes, still counting");
+    cx.run_until_parked();
+    assert_eq!(size(cx), "5 bytes");
+}
+
 /// Only what was left out is mentioned.
 #[test]
 fn left_out_lists_reasons() {

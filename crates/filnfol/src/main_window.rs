@@ -6,16 +6,16 @@ use gpui_kit::base::{Tab, Tabs, h_resizable, resizable_panel};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, Render, SharedString, Styled as _, Subscription, Window,
-    WindowBounds, div, px,
+    App, AppContext as _, ClipboardItem, Context, Entity, FontWeight, InteractiveElement as _,
+    IntoElement, ParentElement as _, Pixels, Render, SharedString, Styled as _, Subscription,
+    Window, WindowBounds, div, px,
 };
 
 use crate::about_dialog;
 use crate::actions::{
-    self, Exit, OpenGitHub, OpenHelp, Refresh, ShowAbout, ShowAttributes, ShowDates, ShowDrive,
-    ShowProperties, SortBy, SortDescending, ToggleAlwaysOnTop, ToggleFolderSizes, ToggleIcon,
-    ToggleMenuBar,
+    self, CopyDetails, CopyName, CopyPath, Exit, OpenGitHub, OpenHelp, Refresh, ShowAbout,
+    ShowAttributes, ShowDates, ShowDrive, ShowProperties, SortBy, SortDescending,
+    ToggleAlwaysOnTop, ToggleFolderSizes, ToggleIcon, ToggleMenuBar,
 };
 use crate::attributes_tab::AttributesTab;
 use crate::browser::{Browser, BrowserEvent};
@@ -27,7 +27,7 @@ use crate::native_window;
 use crate::properties_tab::PropertiesTab;
 use crate::selection::Selection;
 use crate::settings::Settings;
-use crate::strings::tabs;
+use crate::strings::{self, copied, tabs};
 
 /// Space between the panels, and between them and the edges of the window.
 const GAP: Pixels = px(12.);
@@ -181,6 +181,18 @@ impl MainWindow {
             }
             Selection::Item { path, .. } => path.to_string_lossy().into_owned().into(),
         }
+    }
+
+    /// Everything the tabs tell about the selection, one detail per line.
+    fn details_text(&self, cx: &App) -> String {
+        let properties = self.properties.read(cx);
+        let mut rows = properties.copied_rows(cx);
+        rows.extend(self.attributes.read(cx).summary().map(|names| (copied::ATTRIBUTES, names)));
+        let dates = self.dates.read(cx).rows().into_iter().flatten();
+        rows.extend(dates.map(|(kind, date)| (strings::date_kind(kind), date)));
+        let lines = rows.iter().map(|(name, value)| strings::copied_detail(name, value));
+        // Older Windows programs show other line ends as a single line.
+        lines.chain(properties.left_out(cx)).collect::<Vec<_>>().join("\r\n")
     }
 
     /// The tabs that apply to the selection.
@@ -374,6 +386,15 @@ impl Render for MainWindow {
             .on_action(|_: &Exit, window, _| window.remove_window())
             .on_action(|_: &OpenHelp, _, cx| cx.open_url(links::HELP))
             .on_action(|_: &OpenGitHub, _, cx| cx.open_url(links::GITHUB))
+            .on_action(cx.listener(|this, _: &CopyName, _, cx| {
+                copy(this.name_of(&this.selection, cx).to_string(), cx);
+            }))
+            .on_action(cx.listener(|this, _: &CopyPath, _, cx| {
+                copy(this.selection.path().to_string_lossy().into_owned(), cx);
+            }))
+            .on_action(cx.listener(|this, _: &CopyDetails, _, cx| {
+                copy(this.details_text(cx), cx);
+            }))
             .on_action(cx.listener(|this, _: &ShowDrive, _, cx| {
                 this.browser.update(cx, |browser, cx| browser.select_drive(cx));
             }))
@@ -448,6 +469,11 @@ impl Render for MainWindow {
                 ),
             )
     }
+}
+
+/// Puts text on the clipboard.
+fn copy(text: String, cx: &mut App) {
+    cx.write_to_clipboard(ClipboardItem::new_string(text));
 }
 
 #[cfg(test)]

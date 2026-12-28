@@ -99,6 +99,11 @@ impl<'a> Fixture<'a> {
         }
     }
 
+    /// The text on the clipboard of the test, which is not the real one.
+    fn clipboard(&self) -> String {
+        self.cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default()
+    }
+
     /// The window of the open dialog, if there is one.
     fn dialog(&self) -> Option<AnyWindowHandle> {
         self.cx.windows().into_iter().find(|window| *window != self.window)
@@ -401,7 +406,7 @@ fn f1_opens_the_help(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_window_reacts_after_a_dialog_from_a_menu(cx: &mut TestAppContext) {
     let mut test = Fixture::new(cx);
-    test.act(|window, cx| window.click(("menu", 2usize), cx));
+    test.act(|window, cx| window.click(("menu", 3usize), cx));
     test.finish_animation();
     test.press(&["down", "down", "down", "enter"]);
     test.finish_animation();
@@ -426,6 +431,57 @@ fn a_click_on_the_icon_in_about_shows_the_original(cx: &mut TestAppContext) {
     assert!(shows(&mut test, strings::APP_NAME));
 }
 
+/// The Edit menu copies the name and all details of a file, and a shortcut its path.
+#[gpui_kit::test]
+fn a_file_can_be_copied_as_text(cx: &mut TestAppContext) {
+    let mut test = Fixture::new(cx);
+    test.click("docs");
+    test.press(&["right"]);
+    test.click("docs/a.txt");
+    let path = test.path("docs/a.txt").to_string_lossy().into_owned();
+    test.press(&["f10", "right", "enter"]);
+    assert_eq!(test.clipboard(), "a.txt");
+    test.press(&["ctrl-shift-c"]);
+    assert_eq!(test.clipboard(), path);
+    test.press(&["f10", "right", "down", "down", "enter"]);
+    let copied = test.clipboard();
+    let lines: Vec<_> = copied.split("\r\n").collect();
+    assert_eq!(lines[..2], ["Name: a.txt".to_owned(), format!("Path: {path}")]);
+    for name in ["Type", "Size", "Size on disk", "Attributes", "Created", "Modified", "Accessed"] {
+        let start = format!("{name}: ");
+        assert_eq!(lines.iter().filter(|line| line.starts_with(&start)).count(), 1, "{copied}");
+    }
+    assert!(lines.contains(&"Size: 5 bytes"), "{copied}");
+}
+
+/// The details of a folder have its contents, or no figures at all if it was not counted.
+#[gpui_kit::test]
+fn a_folder_is_copied_with_its_count(cx: &mut TestAppContext) {
+    let mut test = Fixture::new(cx);
+    test.click("docs");
+    let details = test.update(|view, _, cx| view.details_text(cx));
+    assert!(details.contains("Contains: 2 files, 0 folders\r\n"), "{details}");
+    assert!(details.contains("Directory"), "{details}");
+    let settings = test.update(|view, window, cx| {
+        view.on_toggle_folder_sizes(&ToggleFolderSizes, window, cx);
+        view.details_text(cx)
+    });
+    assert!(!settings.contains("Contains") && !settings.contains("Size"), "{settings}");
+}
+
+/// A drive has its own details, without attributes and dates.
+#[gpui_kit::test]
+fn a_drive_is_copied_with_its_space(cx: &mut TestAppContext) {
+    let mut test = Fixture::new(cx);
+    test.press(&["ctrl-d", "ctrl-shift-c"]);
+    assert_eq!(test.clipboard(), "C:\\");
+    let details = test.update(|view, _, cx| view.details_text(cx));
+    for name in ["Path", "Type", "Capacity", "Free space", "Free clusters"] {
+        assert!(details.contains(&format!("\r\n{name}: ")), "{details}");
+    }
+    assert!(!details.contains("Attributes") && !details.contains("Created"), "{details}");
+}
+
 /// F10 opens the menus, the arrow keys reach a submenu, and Escape goes back one step at a time.
 #[gpui_kit::test]
 fn keys_operate_the_menus(cx: &mut TestAppContext) {
@@ -434,7 +490,7 @@ fn keys_operate_the_menus(cx: &mut TestAppContext) {
     test.press(&["f10"]);
     assert!(test.has_control("popup-menu"));
     // View, then past Drive Properties and Refresh to Sort By.
-    test.press(&["right", "down", "down", "right"]);
+    test.press(&["right", "right", "down", "down", "right"]);
     assert!(test.has_control("submenu"));
     test.press(&["escape"]);
     assert!(!test.has_control("submenu") && test.has_control("popup-menu"));
